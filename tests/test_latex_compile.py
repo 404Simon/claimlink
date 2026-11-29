@@ -1,5 +1,6 @@
 """End-to-end tests: generated claims.tex is compiled with pdflatex."""
 
+import json
 import math
 import re
 import shutil
@@ -265,6 +266,22 @@ def compile_once(tmp_path, name):
     )
     assert result.returncode == 0, result.stdout[-4000:]
     return pdf_text(tmp_path / f"{name}.pdf")
+
+
+def make_tiny_pdf(tmp_path, name="figure"):
+    (tmp_path / f"{name}.tex").write_text(
+        "\\documentclass{article}\n"
+        "\\pdfpagewidth=3cm\\pdfpageheight=2cm\n"
+        "\\begin{document}TINY\\end{document}\n",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        [PDFLATEX, "-interaction=nonstopmode", f"{name}.tex"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout[-4000:]
 
 
 def write_claims(tmp_path, claims):
@@ -540,7 +557,7 @@ def test_usagefile_missing_or_empty_warns_and_prints_header(tmp_path):
     )
     (tmp_path / "reader.tex").write_text(source, encoding="utf-8")
     text = squash(compile_once(tmp_path, "reader"))
-    assert "Claim Used as Section Page" in text
+    assert "Name Used as Section Page" in text
     assert "no usage data in missing.clmdata" in log_text(tmp_path, "reader")
     assert "! LaTeX Error" not in log_text(tmp_path, "reader")
     assert "Overfull \\hbox" not in log_text(tmp_path, "reader")
@@ -549,7 +566,7 @@ def test_usagefile_missing_or_empty_warns_and_prints_header(tmp_path):
     source = source.replace("\\claimlinkusagefile{missing}", "\\claimlinkusagefile{empty}")
     (tmp_path / "reader.tex").write_text(source, encoding="utf-8")
     text = squash(compile_once(tmp_path, "reader"))
-    assert "Claim Used as Section Page" in text
+    assert "Name Used as Section Page" in text
     assert "no usage data in empty.clmdata" in log_text(tmp_path, "reader")
 
 
@@ -611,7 +628,7 @@ def test_usagefile_longtable_repeats_header(tmp_path):
     assert "main value value 1 1" in text
     assert "main value value 1 100" in text
     assert pdf_pages(tmp_path / "reader.pdf") >= 2
-    assert text.count("Claim Used as Section Page") >= 2
+    assert text.count("Name Used as Section Page") >= 2
     assert "Overfull \\vbox" not in log_text(tmp_path, "reader")
     assert "Overfull \\hbox" not in log_text(tmp_path, "reader")
 
@@ -932,7 +949,7 @@ def test_real_46_claim_table_is_one_page(tmp_path):
     assert pdf_pages(tmp_path / "main.pdf") == 1
     assert "methodology findings" in text
     assert "9999" in text
-    assert "Claim Value Location Description" in text
+    assert "Name Value / Kind Location Description" in text
     assert "Unit" not in text
 
     # The first data row must share one baseline: a blank claim cell or a
@@ -963,8 +980,8 @@ def test_table_width_warning_uses_header_metrics(tmp_path, size):
     match = re.search(r"needs at least ([\d.]+)pt", log)
     assert match, log
     minimum = float(match.group(1))
-    # Pins the measurement to \scriptsize: \normalsize would be 302/337pt.
-    assert minimum < (240 if size == 10 else 260)
+    # Pins the measurement to \scriptsize: \normalsize is well above these.
+    assert minimum < (240 if size == 10 else 280)
 
     # One point below the computed metric minimum warns; the ceiling does not.
     for label, width, warns in (
@@ -1177,9 +1194,9 @@ def test_forty_six_claim_longtable_spans_pages_with_repeated_header(tmp_path):
 def test_empty_claims_table_is_header_only(tmp_path):
     _, second = run_document(tmp_path, "\\cltable\n", claims=registry())
     text = squash(second)
-    assert "Claim Value Location Description" in text
+    assert "Name Value / Kind Location Description" in text
     assert "unknown" not in text
-    assert text.count("Claim") == 1
+    assert text.count("Name") == 1
     assert_no_overfull(tmp_path)
 
 
@@ -1238,7 +1255,7 @@ def test_cltable_star_breaks_across_pages(tmp_path):
     text = squash(second)
     assert "claim 0001" in text
     assert "claim 0120" in text
-    assert second.count("Claim") >= 2  # header repeats on later pages
+    assert second.count("Name") >= 2  # header repeats on later pages
     assert text.count("paper/analysis.py") == 1  # one group header
     assert second.count("\f") >= 6
     assert_no_overfull_vbox(tmp_path)
@@ -1321,7 +1338,7 @@ def test_clusage_star_breaks_across_pages(tmp_path):
     assert "claim 0001" in text
     assert "claim 0120" in text
     assert len(re.findall(r"claim \d{4}", second)) == 120
-    assert second.count("Claim") >= 2
+    assert second.count("Name") >= 2
     assert_no_overfull_vbox(tmp_path)
 
     log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
@@ -1437,4 +1454,169 @@ def test_unknown_key_is_a_latex_error(tmp_path, command):
     )
     assert result.returncode != 0
     log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
-    assert "unknown claim key" in log
+    assert "unknown key" in log
+
+
+def test_artifact_figure_and_table_record_usage_rows(tmp_path):
+    make_tiny_pdf(tmp_path)
+    (tmp_path / "table.tex").write_text("TABLECONTENT\n", encoding="utf-8")
+    claims = registry(claim("alpha", 1))
+    claims["artifacts"] = {
+        "result figure": {
+            "name": "result figure",
+            "path": "figure.pdf",
+            "description": "A figure.",
+        },
+        "result table": {"name": "result table", "path": "table.tex"},
+    }
+    body = (
+        "\\clfig[width=2cm]{result-figure}\n"
+        "\\clfig{result-figure}\n"
+        "\\cltab{result-table}\n\n"
+        "\\cltable\n\n"
+        "\\clusage\n"
+    )
+    _, second = run_document(
+        tmp_path, body, claims=claims, preamble="\\usepackage{graphicx}"
+    )
+
+    text = squash(second)
+    assert "TABLECONTENT" in text
+    assert "TINY" in text
+    assert "Figure" in text
+    assert "Table" in text
+    rows = usage_rows(second)
+    assert rows.count("result figure figure") == 2
+    assert "result table table" in rows
+
+    recorded = (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    assert [line.split(",")[:2] for line in recorded] == [
+        ["result-figure", "figure"],
+        ["result-figure", "figure"],
+        ["result-table", "table"],
+    ]
+
+
+def test_artifact_value_and_claim_figure_fail_loudly(tmp_path):
+    make_tiny_pdf(tmp_path)
+    claims = registry(claim("only claim", 1))
+    claims["artifacts"] = {"only figure": {"name": "only figure", "path": "figure.pdf"}}
+    (tmp_path / "claims.tex").write_text(generate(claims), encoding="utf-8")
+
+    for command, phrase in (
+        ("\\clv{only-figure}", "has no exported value"),
+        ("\\clfig{only-claim}", "is not an artifact"),
+    ):
+        (tmp_path / "main.tex").write_text(
+            "\\documentclass{article}\n"
+            "\\usepackage{graphicx}\n"
+            "\\input{claims.tex}\n"
+            "\\begin{document}\n" + command + "\n\\end{document}\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [PDFLATEX, "-interaction=nonstopmode", "main.tex"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0
+        log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
+        assert "unknown key" in log
+        assert phrase in log
+
+
+@pytest.mark.parametrize("key", ["nope", "only-claim"], ids=["missing", "wrong-kind"])
+def test_artifact_path_error_does_not_cascade(tmp_path, key):
+    make_tiny_pdf(tmp_path)
+    claims = registry(claim("only claim", 1))
+    claims["artifacts"] = {
+        "only figure": {"name": "only figure", "path": "figure.pdf"}
+    }
+    write_claims(tmp_path, claims)
+    (tmp_path / "main.tex").write_text(
+        "\\documentclass{article}\n"
+        "\\usepackage{graphicx}\n"
+        "\\input{claims.tex}\n"
+        "\\begin{document}\n\\clfig{" + key + "}\n\\end{document}\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [PDFLATEX, "-interaction=nonstopmode", "main.tex"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    log = log_text(tmp_path)
+    assert "unknown key" in log
+    assert "Missing \\endcsname" not in log
+    assert "Use of ???" not in log
+
+
+def test_cli_export_compiles_from_output_directory(tmp_path, monkeypatch):
+    from claimlink.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    make_tiny_pdf(tmp_path)
+    (tmp_path / "table.tex").write_text("TABLECONTENT\n", encoding="utf-8")
+    lock = {
+        "schema_version": 1,
+        "claims": {"alpha": claim("alpha", 1)},
+        "artifacts": {
+            "result figure": {
+                "name": "result figure",
+                "path": "figure.pdf",
+                "description": None,
+                "file": {"sha256": "", "size": 0},
+            },
+            "result table": {
+                "name": "result table",
+                "path": "table.tex",
+                "description": None,
+                "file": {"sha256": "", "size": 0},
+            },
+        },
+    }
+    (tmp_path / "claim-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+    paper = tmp_path / "Paper"
+    paper.mkdir()
+    (paper / "main.tex").write_text(
+        "\\documentclass{article}\n"
+        "\\usepackage{graphicx}\n"
+        "\\input{claimlink/claims.tex}\n"
+        "\\begin{document}\n"
+        "\\clfig[width=2cm]{result-figure}\n"
+        "\\cltab{result-table}\n"
+        "\\end{document}\n",
+        encoding="utf-8",
+    )
+
+    assert (
+        main(
+            [
+                "export",
+                "--input",
+                "claim-lock.json",
+                "--output",
+                "Paper",
+            ]
+        )
+        == 0
+    )
+
+    assert (paper / "claimlink" / "claims.tex").is_file()
+    assert (paper / "claimlink" / "figures" / "figure.pdf").is_file()
+    assert (paper / "claimlink" / "tables" / "table.tex").is_file()
+
+    result = subprocess.run(
+        [PDFLATEX, "-interaction=nonstopmode", "main.tex"],
+        cwd=paper,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout[-4000:]
+    text = squash(pdf_text(paper / "main.pdf"))
+    assert "TINY" in text
+    assert "TABLECONTENT" in text

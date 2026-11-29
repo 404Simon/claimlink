@@ -258,3 +258,83 @@ def test_save_fsyncs_before_replacing(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "fsync", recording_fsync)
     save(tmp_path / LOCK_FILENAME, {"schema_version": 1, "claims": {}})
     assert calls
+
+
+def _artifact(**overrides):
+    """Return a valid artifact record, with fields replaceable per test."""
+    record = {
+        "name": "fig",
+        "path": "artifacts/fig.pdf",
+        "description": None,
+        "location": {"type": "script", "file": "plot.py", "line": 1},
+        "file": {"sha256": "0" * 64, "size": 10},
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z",
+    }
+    record.update(overrides)
+    return record
+
+
+def test_load_does_not_add_an_artifacts_key(tmp_path):
+    path = tmp_path / LOCK_FILENAME
+    path.write_text('{"claims": {}}', encoding="utf-8")
+    assert "artifacts" not in load(path)
+
+    save(path, {"schema_version": 1, "claims": {}})
+    assert "artifacts" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_artifacts_round_trip_and_sort_by_name(tmp_path):
+    path = tmp_path / LOCK_FILENAME
+    registry = {
+        "schema_version": 1,
+        "claims": {},
+        "artifacts": {
+            "zeta": _artifact(name="zeta"),
+            "alpha": _artifact(name="alpha"),
+        },
+    }
+    save(path, registry)
+
+    raw = path.read_text(encoding="utf-8")
+    assert raw.index('"alpha"') < raw.index('"zeta"')
+    assert list(load(path)["artifacts"]) == ["alpha", "zeta"]
+    assert load(path) == registry
+
+
+@pytest.mark.parametrize(
+    "artifacts",
+    [
+        None,
+        [],
+        {"a": "not an object"},
+        {"a": _artifact(name=1)},
+        {"a": _artifact(path=None)},
+        {"a": {key: value for key, value in _artifact().items() if key != "name"}},
+        {"a": {key: value for key, value in _artifact().items() if key != "path"}},
+        {"a": _artifact(description=5)},
+        {"a": _artifact(file=[])},
+        {"a": _artifact(file="hash")},
+    ],
+)
+def test_malformed_artifacts_raise_claim_lock_error(tmp_path, artifacts):
+    path = tmp_path / LOCK_FILENAME
+    path.write_text(json.dumps({"artifacts": artifacts}), encoding="utf-8")
+
+    with pytest.raises(ClaimLockError) as excinfo:
+        load(path)
+
+    assert str(path) in str(excinfo.value)
+
+
+def test_save_does_not_mutate_artifact_order(tmp_path):
+    registry = {
+        "schema_version": 1,
+        "claims": {},
+        "artifacts": {"zeta": _artifact(name="zeta"), "alpha": _artifact(name="alpha")},
+    }
+    before = copy.deepcopy(registry)
+
+    save(tmp_path / LOCK_FILENAME, registry)
+
+    assert registry == before

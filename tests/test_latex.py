@@ -32,6 +32,21 @@ def registry(*claims):
     return {"schema_version": 1, "claims": {c["name"]: c for c in claims}}
 
 
+def artifact(name, path, description=None, location=None):
+    return {
+        "name": name,
+        "path": path,
+        "description": description,
+        "location": location,
+    }
+
+
+def artifact_registry(*claims, artifacts=()):
+    reg = registry(*claims)
+    reg["artifacts"] = {a["name"]: a for a in artifacts}
+    return reg
+
+
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
@@ -258,6 +273,93 @@ def test_generate_notebook_source_keeps_cell_id_without_line():
     assert r"\claimlink@tablerow{cell-only}{cell 13}%" in out
 
 
+def test_generate_merges_artifacts_into_claims_table():
+    out = generate(
+        artifact_registry(
+            claim(
+                "papers",
+                124,
+                unit="papers",
+                location={
+                    "type": "notebook",
+                    "file": "a.ipynb",
+                    "cell_id": "2",
+                    "line": 2,
+                },
+            ),
+            claim(
+                "retained findings",
+                4422,
+                unit="findings",
+                location={
+                    "type": "notebook",
+                    "file": "a.ipynb",
+                    "cell_id": "1",
+                    "line": 14,
+                },
+            ),
+            artifacts=[
+                artifact(
+                    "excluded",
+                    "claimlink/tables/excluded.tex",
+                    description="Excluded.",
+                    location={
+                        "type": "notebook",
+                        "file": "a.ipynb",
+                        "cell_id": "5",
+                        "line": 6,
+                    },
+                ),
+                artifact(
+                    "metadata distributions",
+                    "claimlink/figures/metadata-distributions.pdf",
+                    location={
+                        "type": "notebook",
+                        "file": "a.ipynb",
+                        "cell_id": "7",
+                        "line": 20,
+                    },
+                ),
+            ],
+        )
+    )
+    assert r"\textbf{Name} & \textbf{Value / Kind}" in out
+    assert (
+        "\\def\\cltablerows{%\n"
+        "  \\claimlink@tablefile{a.ipynb}%\n"
+        "  \\claimlink@tablerow{papers}{cell 2, line 2}%\n"
+        "  \\claimlink@tablerow{retained-findings}{cell 1, line 14}%\n"
+        "  \\claimlink@artrow{excluded}{Table}{cell 5, line 6}%\n"
+        "  \\claimlink@artrow{metadata-distributions}{Figure}{cell 7, line 20}%\n"
+        "}\n"
+        "\\makeatother\n"
+    ) in out
+    assert out.count("\\claimlink@tablefile{a.ipynb}") == 1
+    assert r"\csname cldesc@excluded\endcsname{Excluded.}" in out
+
+
+def test_generate_artifact_without_location_or_description_uses_no_location_group():
+    out = generate(
+        artifact_registry(
+            claim("papers", 1, location={"file": "a.py", "line": 1}),
+            artifacts=[artifact("diagram", "figures/diagram.pdf")],
+        )
+    )
+    assert r"\claimlink@artrow{diagram}{Figure}{}%" in out
+    assert "\\claimlink@tablefile{(no location)}%" in out
+
+
+def test_generate_artifact_kind_is_case_insensitive():
+    out = generate(
+        artifact_registry(
+            artifacts=[
+                artifact("table", "x.TEX", location={"file": "a.py", "line": 1})
+            ]
+        )
+    )
+    assert r"\claimlink@artrow{table}{Table}{line 1}%" in out
+
+
 def test_generate_exact_data_block():
     out = generate(
         registry(claim("Articles in 2022", 43, unit="articles", description="Count."))
@@ -428,3 +530,98 @@ def test_format_value_rejects_non_finite_floats(value):
 def test_format_value_unsupported_type():
     with pytest.raises(ClaimExportError, match="unsupported"):
         format_value(object())
+
+
+def test_runtime_defines_artifact_macros():
+    out = generate(registry(claim("alpha", 1)))
+    for marker in (
+        r"\def\claimlink@rawpath#1",
+        r"\def\clfig{\@ifnextchar[",
+        r"\def\cltab#1",
+        r"\claimlink@requirepath{#1}{\clfig}",
+        r"\claimlink@requirevalue{#1}{\clv}",
+        r"\ifcsname clpath@#1\endcsname",
+        r"\ifcsname clpath@#2\endcsname",
+        r"\includegraphics[#1]{\claimlink@rawpath{#2}}",
+        r"\includegraphics{\claimlink@rawpath{#1}}",
+        r"\ifcsname clname@#1\endcsname",
+    ):
+        assert marker in out
+
+
+def test_generate_emits_artifact_blocks_sorted_and_uses_path_override():
+    out = generate(
+        artifact_registry(
+            claim("alpha", 1),
+            artifacts=[
+                artifact("zeta fig", "artifacts/zeta-fig.pdf"),
+                artifact("Alpha tab", "artifacts/alpha.tex", "50% & #1"),
+            ],
+        ),
+        paths={"alpha-tab": "tables/alpha.tex"},
+    )
+    block = (
+        "% artifact: alpha-tab\n"
+        r"\expandafter\def\csname clname@alpha-tab\endcsname{Alpha tab}" "\n"
+        r"\expandafter\def\csname clpath@alpha-tab\endcsname{tables/alpha.tex}" "\n"
+        r"\expandafter\def\csname cldesc@alpha-tab\endcsname{50\% \& \#1}" "\n"
+    )
+    assert block in out
+    # Paths are emitted verbatim, without LaTeX escaping.
+    assert r"\csname clpath@zeta-fig\endcsname{artifacts/zeta-fig.pdf}" in out
+    assert out.index("% artifact: alpha-tab") < out.index("% artifact: zeta-fig")
+    assert out.index("% artifact: zeta-fig") < out.index("% key: alpha")
+    assert "cldesc@zeta-fig" not in out
+
+
+@pytest.mark.parametrize(
+    "char",
+    ["%", "#", "{", "}", "\\", "&", "$", "^", "~", "\x00", "\x1f", "\x7f", "\x85"],
+)
+def test_generate_rejects_paths_tex_cannot_emit(char):
+    reg = artifact_registry(
+        claim("alpha", 1),
+        artifacts=[artifact("fig", f"artifacts/a{char}b.pdf")],
+    )
+    with pytest.raises(ClaimExportError, match="cannot be emitted"):
+        generate(reg)
+
+
+def test_generate_rejects_bad_override_path():
+    reg = artifact_registry(
+        claim("alpha", 1),
+        artifacts=[artifact("fig", "artifacts/fig.pdf")],
+    )
+    with pytest.raises(ClaimExportError, match="cannot be emitted"):
+        generate(reg, paths={"fig": "figures/a%b.pdf"})
+
+
+def test_generate_rejects_claim_artifact_key_collision():
+    with pytest.raises(ClaimExportError) as excinfo:
+        generate(
+            artifact_registry(
+                claim("model accuracy", 1),
+                artifacts=[artifact("model-accuracy", "artifacts/m.pdf")],
+            )
+        )
+    message = str(excinfo.value)
+    assert "model accuracy" in message
+    assert "model-accuracy" in message
+    assert "'model-accuracy'" in message
+
+
+@pytest.mark.parametrize(
+    ("record", "match"),
+    [
+        ({"path": "a.pdf"}, "has no valid name"),
+        ({"name": 5, "path": "a.pdf"}, "has no valid name"),
+        ({"name": "a", "path": ""}, "has no valid path"),
+        ({"name": "a", "path": 5}, "has no valid path"),
+        ({"name": "a", "path": "a.pdf", "description": []}, "description"),
+    ],
+)
+def test_generate_rejects_invalid_artifact_records(record, match):
+    reg = registry(claim("alpha", 1))
+    reg["artifacts"] = {"x": record}
+    with pytest.raises(ClaimExportError, match=match):
+        generate(reg)

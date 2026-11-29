@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -20,7 +21,12 @@ def _build_parser() -> argparse.ArgumentParser:
     export.add_argument(
         "--input", type=Path, default=storage.project_root() / storage.LOCK_FILENAME
     )
-    export.add_argument("--output", type=Path, default=Path("claims.tex"))
+    export.add_argument(
+        "--output",
+        type=Path,
+        default=Path("."),
+        help="destination directory for the claimlink/ export tree",
+    )
     export.set_defaults(handler=_export)
     return parser
 
@@ -29,14 +35,6 @@ def _require_file(path: Path) -> None:
     if not path.is_file():
         reason = "is not a file" if path.exists() else "file not found"
         raise ClaimLockError(f"cannot read {path}: {reason}")
-
-
-def _same_file(first: Path, second: Path) -> bool:
-    """Return whether both paths name the same file, even through links."""
-    try:
-        return first.samefile(second)
-    except OSError:
-        return first.resolve() == second.resolve()
 
 
 def _announce(output: Path) -> None:
@@ -57,12 +55,58 @@ def _announce(output: Path) -> None:
 
 def _export(args: argparse.Namespace) -> int:
     _require_file(args.input)
-    if _same_file(args.output, args.input):
-        raise ClaimExportError(f"refusing to overwrite input file {args.input}")
-    text = latex.generate(storage.load(args.input))
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(text.encode("utf-8"))
-    _announce(args.output)
+    if args.output.exists() and not args.output.is_dir():
+        raise ClaimExportError(
+            f"output path is not a directory: {args.output}"
+        )
+    registry = storage.load(args.input)
+    artifacts = registry.get("artifacts", {})
+    by_key = {
+        latex.claim_key(record["name"]): record for record in artifacts.values()
+    }
+
+    def resolve(record: dict) -> Path:
+        source = Path(record["path"])
+        if not source.is_absolute():
+            source = args.input.parent / source
+        if not source.is_file():
+            raise ClaimExportError(
+                f"artifact {record['name']!r}: file not found: {source}"
+            )
+        return source
+
+    sources = {key: resolve(by_key[key]) for key in sorted(by_key)}
+
+    def kind_of(source: Path) -> str:
+        return "tables" if source.suffix.lower() == ".tex" else "figures"
+
+    destinations: dict[tuple[str, str], str] = {}
+    emitted: dict[str, str] = {}
+    for key in sorted(sources):
+        source = sources[key]
+        kind = kind_of(source)
+        name = by_key[key]["name"]
+        if (kind, source.name) in destinations:
+            other = destinations[(kind, source.name)]
+            raise ClaimExportError(
+                f"artifacts {other!r} and {name!r} would both be written "
+                f"to {kind}/{source.name}"
+            )
+        destinations[(kind, source.name)] = name
+        emitted[key] = f"claimlink/{kind}/{source.name}"
+
+    text = latex.generate(registry, paths=emitted)
+    data = text.encode("utf-8")
+
+    root = args.output / "claimlink"
+    (root / "figures").mkdir(parents=True, exist_ok=True)
+    (root / "tables").mkdir(parents=True, exist_ok=True)
+    for key in sorted(sources):
+        source = sources[key]
+        shutil.copyfile(source, root / kind_of(source) / source.name)
+    claims_path = root / "claims.tex"
+    claims_path.write_bytes(data)
+    _announce(claims_path)
     return 0
 
 

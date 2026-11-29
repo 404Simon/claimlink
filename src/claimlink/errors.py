@@ -9,6 +9,10 @@ class ClaimExportError(Exception):
     """Claims could not be exported to LaTeX."""
 
 
+class ArtifactError(Exception):
+    """An artifact could not be saved or would overwrite another file."""
+
+
 class ClaimValueChangedWarning(UserWarning):
     """A claim's value changed since it was last registered."""
 

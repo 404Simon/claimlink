@@ -25,8 +25,10 @@ TODO
 
 ```bash
 claimlink export
-claimlink export --input claim-lock.json --output generated/claims.tex
+claimlink export --input claim-lock.json --output ../Paper
 ```
+
+`--output` is the destination directory. ClaimLink writes `claimlink/claims.tex`, `claimlink/figures/` and `claimlink/tables/` there. The default destination is the current directory.
 
 `claims.tex` is overwritten on every export and defines one `\csname` block per claim plus a small runtime:
 
@@ -41,12 +43,48 @@ claimlink export --input claim-lock.json --output generated/claims.tex
 Use it in the paper:
 
 ```latex
-\input{generated/claims.tex}
+\input{claimlink/claims.tex}
 
 The analysis includes \clv{number-of-analyzed-papers} papers.
 ```
 
-Commit `claim-lock.json`; treat `claims.tex` as a generated artifact.
+Commit `claim-lock.json` and treat `claimlink/` as generated.
+
+If your publisher requires a flattened folder structure and no macros or inputs in the `paper.tex`, [`docs/submission-buildstep/`](docs/submission-buildstep/README.md) shows a `latexmkrc` that adds a buildstep providing exactly that.
+
+## Figures and tables
+
+Pass figure or table objects to `artifact()`. ClaimLink saves it next to the lock and records its path, description, source location, hash and size.
+
+```python
+from claimlink import artifact
+
+fig, ax = plt.subplots()
+ax.plot(epochs, loss)
+artifact("training loss", fig, bbox_inches="tight")
+# artifacts/training-loss.pdf
+
+artifact("main results", df, index=False, float_format="%.2f")
+# artifacts/main-results.tex
+```
+
+Supported payloads are objects with `savefig`, `write_image`, `to_latex` or `save` and raw LaTeX strings. `description` is ClaimLink metadata. All other keywords are forwarded to the saver, except `format`, which selects the filename suffix.
+
+Use the tracked files in LaTeX:
+
+```latex
+\begin{figure}
+  \centering
+  \clfig[width=\linewidth]{training-loss}
+  \caption{Training and validation loss.}
+\end{figure}
+
+\begin{table}
+  \centering
+  \cltab{main-results}
+  \caption{Main benchmark results.}
+\end{table}
+```
 
 If your publisher does not accept `\input` or custom macros, [`docs/single-file-submission/`](docs/single-file-submission/single-file-submission.md) shows a `latexmkrc` that builds the PDF from a generated single-file copy while the source keeps the claim commands.
 

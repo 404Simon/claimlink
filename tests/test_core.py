@@ -444,4 +444,4 @@ def test_malformed_lock_file_propagates_and_is_untouched(tmp_path):
 def test_public_import_is_the_core_function():
     assert claimlink.claim is claimlink.core.claim
     assert claim is claimlink.core.claim
-    assert claimlink.__all__ == ["claim"]
+    assert claimlink.__all__ == ["artifact", "claim"]

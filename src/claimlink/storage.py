@@ -74,14 +74,48 @@ def load(path: Path) -> dict:
             raise ClaimLockError(f"{path}: claim {name!r} must be a JSON object")
 
     registry["claims"] = claims
+
+    if "artifacts" in registry:
+        artifacts = registry["artifacts"]
+        if not isinstance(artifacts, dict):
+            raise ClaimLockError(f"{path}: 'artifacts' must be a JSON object")
+        for name, record in artifacts.items():
+            if not isinstance(name, str):
+                raise ClaimLockError(
+                    f"{path}: artifact names must be strings, got {name!r}"
+                )
+            if not isinstance(record, dict):
+                raise ClaimLockError(
+                    f"{path}: artifact {name!r} must be a JSON object"
+                )
+            if not isinstance(record.get("name"), str):
+                raise ClaimLockError(
+                    f"{path}: artifact {name!r} 'name' must be a string"
+                )
+            if not isinstance(record.get("path"), str):
+                raise ClaimLockError(
+                    f"{path}: artifact {name!r} 'path' must be a string"
+                )
+            description = record.get("description")
+            if description is not None and not isinstance(description, str):
+                raise ClaimLockError(
+                    f"{path}: artifact {name!r} 'description' must be a string or null"
+                )
+            if not isinstance(record.get("file"), dict):
+                raise ClaimLockError(
+                    f"{path}: artifact {name!r} 'file' must be a JSON object"
+                )
+
     registry.setdefault("schema_version", SCHEMA_VERSION)
     return registry
 
 
 def save(path: Path, registry: dict) -> None:
-    """Write the registry atomically, with claim names sorted."""
+    """Write the registry atomically, with claim and artifact names sorted."""
     claims = registry.get("claims", {})
     payload = {**registry, "claims": dict(sorted(claims.items()))}
+    if "artifacts" in registry:
+        payload["artifacts"] = dict(sorted(registry["artifacts"].items()))
     text = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
     path.parent.mkdir(parents=True, exist_ok=True)
