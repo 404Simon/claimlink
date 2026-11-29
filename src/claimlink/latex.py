@@ -416,7 +416,9 @@ def format_value(value: object) -> str:
     if isinstance(value, (list, dict)):
         # A hand-edited lock can contain Infinity/NaN, which json.dumps would emit verbatim.
         try:
-            dumped = json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
+            dumped = json.dumps(
+                value, ensure_ascii=False, sort_keys=True, allow_nan=False
+            )
         except ValueError:
             raise ClaimExportError(
                 f"cannot export value containing a non-finite float: {value!r}"
@@ -442,9 +444,7 @@ def _table_location(claim: dict) -> tuple[str | None, int | None, str | None, st
     if not isinstance(cell_id, str) or not cell_id:
         cell_id = None
     if cell_id is not None:
-        source = (
-            f"cell {cell_id}" if line is None else f"cell {cell_id}, line {line}"
-        )
+        source = f"cell {cell_id}" if line is None else f"cell {cell_id}, line {line}"
     elif line is None:
         source = ""
     else:
@@ -489,7 +489,7 @@ def _table_rows(claims: list[dict], artifacts: list[dict]) -> list[str]:
     for file in sorted(groups, key=lambda name: (name is None, name or "")):
         label = "(no location)" if file is None else file
         # shortcut: a single path segment longer than the line still overflows; upgrade if unbroken names can exceed the table width.
-        header = escape(label).replace('/', '/\\allowbreak{}')
+        header = escape(label).replace("/", "/\\allowbreak{}")
         rows.append(f"  \\claimlink@tablefile{{{header}}}%")
         for *_, key, source, row_type, kind in sorted(groups[file]):
             if row_type == "claim":
@@ -509,9 +509,7 @@ def _check_path(name: str, path: str) -> None:
         {
             char
             for char in path
-            if char in "%#{}\\&$^~"
-            or ord(char) < 32
-            or 0x7F <= ord(char) <= 0x9F
+            if char in "%#{}\\&$^~" or ord(char) < 32 or 0x7F <= ord(char) <= 0x9F
         }
     )
     if bad:
@@ -532,12 +530,12 @@ def generate(registry: dict, paths: dict | None = None) -> str:
         if not isinstance(claim.get("name"), str):
             raise ClaimExportError(f"claim {key!r} has no valid name")
     for key, artifact in artifacts.items():
-        if not isinstance(artifact, dict) or not isinstance(
-            artifact.get("name"), str
-        ):
+        if not isinstance(artifact, dict) or not isinstance(artifact.get("name"), str):
             raise ClaimExportError(f"artifact {key!r} has no valid name")
 
-    claims = sorted(registry["claims"].values(), key=lambda claim: claim_key(claim["name"]))
+    claims = sorted(
+        registry["claims"].values(), key=lambda claim: claim_key(claim["name"])
+    )
     artifacts_by_key = sorted(
         artifacts.values(), key=lambda artifact: claim_key(artifact["name"])
     )

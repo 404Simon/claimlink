@@ -249,7 +249,11 @@ def test_export_via_console_script(tmp_path):
     good.mkdir()
     write_lock(good / "claim-lock.json", CLAIMS)
     result = subprocess.run(
-        [script, "export"], cwd=good, capture_output=True, text=True
+        [script, "export"],
+        cwd=good,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0
     assert (good / "claimlink" / "claims.tex").is_file()
@@ -257,7 +261,11 @@ def test_export_via_console_script(tmp_path):
     missing = tmp_path / "missing"
     missing.mkdir()
     result = subprocess.run(
-        [script, "export"], cwd=missing, capture_output=True, text=True
+        [script, "export"],
+        cwd=missing,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 1
     assert "claimlink: error:" in result.stderr
@@ -279,6 +287,7 @@ def test_export_survives_closed_pipe(tmp_path):
         stdout=write_fd,
         stderr=subprocess.PIPE,
         text=True,
+        check=False,
     )
     os.close(write_fd)
 

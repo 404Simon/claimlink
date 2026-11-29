@@ -7,6 +7,7 @@ import inspect
 import warnings
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 
@@ -15,8 +16,8 @@ from claimlink import claim
 from claimlink.errors import (
     ClaimLocationChangedWarning,
     ClaimLocationUnavailableWarning,
-    ClaimValueChangedWarning,
     ClaimLockError,
+    ClaimValueChangedWarning,
 )
 from claimlink.storage import load, save
 
@@ -239,9 +240,7 @@ def test_location_change_warns_and_keeps_canonical_location(tmp_path):
 
     other = tmp_path / "other.py"
     other.write_text(
-        "from claimlink import claim\n"
-        "\n"
-        "claim('shared', 2)\n",
+        "from claimlink import claim\n\nclaim('shared', 2)\n",
         encoding="utf-8",
     )
     with warnings.catch_warnings(record=True) as caught:
@@ -328,11 +327,15 @@ def test_notebook_rerun_keeps_first_execution_count(monkeypatch, tmp_path):
     ]
     for prompt_count, source in zip((1, 2), sources):
         shell = FakeShell(prompt_count, source)
-        monkeypatch.setattr(builtins, "get_ipython", lambda: shell, raising=False)
+        monkeypatch.setattr(
+            builtins, "get_ipython", lambda shell=shell: shell, raising=False
+        )
         namespace = {"claim": claim}
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            exec(compile(source, "<ipython-input-1-x>", "exec"), namespace)
+            exec(  # noqa: S102 - runs the cell the way IPython would
+                compile(source, "<ipython-input-1-x>", "exec"), namespace
+            )
 
     assert caught == []
     registry = load(tmp_path / LOCK)
@@ -342,21 +345,22 @@ def test_notebook_rerun_keeps_first_execution_count(monkeypatch, tmp_path):
     assert record["location"]["type"] == "notebook"
     assert record["location"]["cell_id"] == "cell-1"
     assert record["location"]["execution_count"] == 1
-    assert record["location"]["cell_source_hash"] == hashlib.sha256(
-        sources[0].encode("utf-8")
-    ).hexdigest()
+    assert (
+        record["location"]["cell_source_hash"]
+        == hashlib.sha256(sources[0].encode("utf-8")).hexdigest()
+    )
 
 
 def test_unavailable_notebook_metadata_warns_per_message(monkeypatch, tmp_path):
     class FakeShell:
-        user_ns = {}
-        parent_header = {}
+        user_ns: ClassVar[dict] = {}
+        parent_header: ClassVar[dict] = {}
         execution_count = None
 
     monkeypatch.setattr(builtins, "get_ipython", lambda: FakeShell(), raising=False)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        exec(
+        exec(  # noqa: S102 - runs the claim the way a notebook cell would
             compile("claim('nb', 1)\n", "<ipython-input-1-x>", "exec"),
             {"claim": claim},
         )

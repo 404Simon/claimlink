@@ -18,7 +18,9 @@ def _plain_str(text: str) -> str:
     try:
         text.encode("utf-8")
     except UnicodeEncodeError:
-        raise ValueError("claim string is not valid UTF-8 (unpaired surrogate)") from None
+        raise ValueError(
+            "claim string is not valid UTF-8 (unpaired surrogate)"
+        ) from None
     return text
 
 
@@ -43,9 +45,7 @@ def _normalize(value: object, active: set) -> object:
     if isinstance(value, float):
         number = float.__float__(value)
         if not math.isfinite(number):
-            raise ValueError(
-                f"non-finite float {number!r} is not a valid JSON number"
-            )
+            raise ValueError(f"non-finite float {number!r} is not a valid JSON number")
         return number
 
     if isinstance(value, str):
@@ -69,8 +69,7 @@ def _normalize(value: object, active: set) -> object:
             for key, item in value.items():
                 if not isinstance(key, str):
                     raise TypeError(
-                        "claim dictionaries need string keys, "
-                        f"got {type(key).__name__}"
+                        f"claim dictionaries need string keys, got {type(key).__name__}"
                     )
                 # exact str keys keep canonical sorting off subclass __lt__
                 normalized[_plain_str(key)] = _normalize(item, active)
@@ -102,6 +101,4 @@ def value_type(value: object) -> str:
 
 def canonical(value: object) -> str:
     """Return a deterministic JSON string for an already-normalized value."""
-    return json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    )
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

@@ -34,7 +34,9 @@ def detect_location(project_root: Path) -> tuple[dict, list[str]]:
     frame = sys._getframe()
     while frame is not None:
         try:
-            in_package = Path(frame.f_code.co_filename).resolve().is_relative_to(package_dir)
+            in_package = (
+                Path(frame.f_code.co_filename).resolve().is_relative_to(package_dir)
+            )
         except (OSError, ValueError, RuntimeError):
             in_package = False
         if not in_package:
@@ -64,7 +66,7 @@ def detect_location(project_root: Path) -> tuple[dict, list[str]]:
     if callable(get_ipython):
         try:
             shell = get_ipython()
-        except Exception:
+        except Exception:  # noqa: BLE001 - duck-typed third-party object, any failure means no shell
             shell = None
 
     if shell is not None:
@@ -130,17 +132,20 @@ def detect_location(project_root: Path) -> tuple[dict, list[str]]:
         filename_map = getattr(getattr(shell, "compile", None), "_filename_map", None)
         if isinstance(filename_map, dict) and isinstance(filename, str):
             current = next(reversed(filename_map), None)
-            if filename in filename_map and filename != current:
-                # A nested run_cell caches after the executing cell, so the
-                # executing key need not be last; its mapped number still matches.
-                if not (
+            # A nested run_cell caches after the executing cell, so the
+            # executing key need not be last; its mapped number still matches.
+            if (
+                filename in filename_map
+                and filename != current
+                and not (
                     filename_map[filename] == execution_count
                     and filename_map[current] != execution_count
-                ):
-                    cell_id = execution_count = cell_source_hash = None
-                    unavailable.append(
-                        "claim is declared in a different notebook cell than the executing cell"
-                    )
+                )
+            ):
+                cell_id = execution_count = cell_source_hash = None
+                unavailable.append(
+                    "claim is declared in a different notebook cell than the executing cell"
+                )
 
         return (
             {

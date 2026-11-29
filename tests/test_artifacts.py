@@ -118,7 +118,7 @@ def test_string_payload_writes_utf8_tex(tmp_path):
     path = artifact("Raw Table", "größe & 1\n")
 
     assert path == tmp_path / "artifacts" / "raw-table.tex"
-    assert path.read_bytes() == "größe & 1\n".encode("utf-8")
+    assert path.read_bytes() == "größe & 1\n".encode()
 
     registry = load(tmp_path / LOCK)
     assert registry["artifacts"]["Raw Table"]["file"] == {
@@ -130,9 +130,7 @@ def test_string_payload_writes_utf8_tex(tmp_path):
 def test_save_options_are_forwarded_and_format_overrides_suffix(tmp_path):
     payload = SavefigPayload()
 
-    path = artifact(
-        "Plot", payload, format=".PNG", dpi=300, bbox_inches="tight"
-    )
+    path = artifact("Plot", payload, format=".PNG", dpi=300, bbox_inches="tight")
 
     assert path.name == "plot.png"
     temp_path, kwargs = payload.calls[0]
@@ -255,8 +253,8 @@ def test_lock_record_has_contract_fields_hash_and_location(tmp_path):
     assert record["created_at"] == record["updated_at"]
     assert len(record["updated_at"]) == 20
     assert record["location"]["type"] == "script"
-    assert Path(record["location"]["file"]).as_posix().endswith(
-        "tests/test_artifacts.py"
+    assert (
+        Path(record["location"]["file"]).as_posix().endswith("tests/test_artifacts.py")
     )
     assert record["location"]["line"] == line
     assert path == tmp_path / record["path"]
@@ -281,9 +279,7 @@ def test_reregistration_preserves_created_at_and_overwrites_file(tmp_path):
     assert record["created_at"] == "2000-01-01T00:00:00Z"
     assert record["updated_at"] != "2000-01-01T00:00:00Z"
     assert record["file"]["size"] == 3
-    assert sorted(p.name for p in (tmp_path / "artifacts").iterdir()) == [
-        "figure.pdf"
-    ]
+    assert sorted(p.name for p in (tmp_path / "artifacts").iterdir()) == ["figure.pdf"]
 
 
 def test_reregistration_updates_path_when_format_changes(tmp_path):
@@ -383,9 +379,7 @@ def test_name_without_usable_key_raises_artifact_error(tmp_path):
         (("ok", "text"), {"description": []}, TypeError, "description"),
     ],
 )
-def test_invalid_arguments_leave_file_untouched(
-    tmp_path, args, kwargs, exc, fragment
-):
+def test_invalid_arguments_leave_file_untouched(tmp_path, args, kwargs, exc, fragment):
     with pytest.raises(exc) as excinfo:
         artifact(*args, **kwargs)
     assert fragment in str(excinfo.value)
@@ -435,9 +429,7 @@ def test_replace_failure_removes_temp_file(tmp_path, monkeypatch):
     assert not (tmp_path / LOCK).exists()
 
 
-def test_lock_save_failure_removes_new_target_and_allows_retry(
-    tmp_path, monkeypatch
-):
+def test_lock_save_failure_removes_new_target_and_allows_retry(tmp_path, monkeypatch):
     real_save = artifacts_module.storage.save
 
     def fail(*args, **kwargs):
@@ -458,9 +450,7 @@ def test_lock_save_failure_removes_new_target_and_allows_retry(
     assert path.read_bytes() == b"retry"
 
 
-def test_lock_save_failure_on_format_change_removes_new_target(
-    tmp_path, monkeypatch
-):
+def test_lock_save_failure_on_format_change_removes_new_target(tmp_path, monkeypatch):
     real_save = artifacts_module.storage.save
     pdf = artifact("Figure", SavefigPayload(b"pdf"))
 

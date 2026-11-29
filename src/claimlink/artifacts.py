@@ -70,9 +70,7 @@ def artifact(
     if (target.exists() or target.is_symlink()) and (
         target.resolve() != previous_target
     ):
-        raise ArtifactError(
-            f"refusing to overwrite untracked artifact file {target}"
-        )
+        raise ArtifactError(f"refusing to overwrite untracked artifact file {target}")
 
     current, unavailable = location.detect_location(root)
     for message in unavailable:

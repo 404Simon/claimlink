@@ -10,8 +10,8 @@ nbformat = pytest.importorskip("nbformat")
 pytest.importorskip("nbconvert")
 pytest.importorskip("ipykernel")
 
-from claimlink.nbconvert import ClaimLinkPreprocessor  # noqa: E402
-from claimlink.storage import load  # noqa: E402
+from claimlink.nbconvert import ClaimLinkPreprocessor
+from claimlink.storage import load
 
 
 @pytest.fixture(autouse=True)
@@ -46,9 +46,7 @@ def kernel_name(tmp_path, monkeypatch):
 def _execute(cells, path, kernel_name, resources=None):
     nb = nbformat.v4.new_notebook(cells=cells)
     nbformat.write(nb, path / "experiment.ipynb")
-    ClaimLinkPreprocessor(kernel_name=kernel_name, timeout=60).preprocess(
-        nb, resources
-    )
+    ClaimLinkPreprocessor(kernel_name=kernel_name, timeout=60).preprocess(nb, resources)
     return nb, load(path / "claim-lock.json")["claims"]
 
 
@@ -90,12 +88,16 @@ def test_records_full_notebook_location(tmp_path, kernel_name):
     }
     for cell in nb.cells:
         for output in cell.get("outputs", []):
-            assert "ClaimLocationUnavailableWarning" not in "".join(output.get("text", []))
+            assert "ClaimLocationUnavailableWarning" not in "".join(
+                output.get("text", [])
+            )
 
 
 def test_claim_in_another_cell_is_not_attributed_to_the_caller(tmp_path, kernel_name):
     cells = [
-        _code("from claimlink import claim\n\ndef helper():\n    claim('helper claim', 1)\n"),
+        _code(
+            "from claimlink import claim\n\ndef helper():\n    claim('helper claim', 1)\n"
+        ),
         _code("helper()\n"),
     ]
 

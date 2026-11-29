@@ -235,4 +235,3 @@ _SelfContainingNumpyScalar.__module__ = "numpy"
 def test_self_containing_numpy_scalar_rejected():
     with pytest.raises(ValueError, match="nested too deeply|circular"):
         normalize(_SelfContainingNumpyScalar())
-

@@ -151,9 +151,7 @@ def test_duplicate_keys_raise_claim_lock_error(tmp_path, content, key):
 @pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
 def test_non_finite_json_constant_raises_claim_lock_error(tmp_path, constant):
     path = tmp_path / LOCK_FILENAME
-    path.write_text(
-        '{"claims": {"a": {"value": ' + constant + "}}}", encoding="utf-8"
-    )
+    path.write_text('{"claims": {"a": {"value": ' + constant + "}}}", encoding="utf-8")
     with pytest.raises(ClaimLockError) as excinfo:
         load(path)
     assert str(path) in str(excinfo.value)

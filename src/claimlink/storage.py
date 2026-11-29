@@ -85,9 +85,7 @@ def load(path: Path) -> dict:
                     f"{path}: artifact names must be strings, got {name!r}"
                 )
             if not isinstance(record, dict):
-                raise ClaimLockError(
-                    f"{path}: artifact {name!r} must be a JSON object"
-                )
+                raise ClaimLockError(f"{path}: artifact {name!r} must be a JSON object")
             if not isinstance(record.get("name"), str):
                 raise ClaimLockError(
                     f"{path}: artifact {name!r} 'name' must be a string"

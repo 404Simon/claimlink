@@ -76,113 +76,482 @@ EXPECTED_CLMDATA = [
 # The real 46-claim registry from the OpenAuditOwl paper, embedded so the
 # layout tests are independent of external files.
 REAL_CLAIMS = [
-    ("articles excluded for missing code", 9, "articles", None,
-     "notebook", "01_metadata_overview.ipynb", "5", 14),
-    ("articles in 2022", 43, "articles", "Articles in the audited corpus published in 2022.",
-     "notebook", "01_metadata_overview.ipynb", "3", 19),
-    ("articles in 2023", 60, "articles", "Articles in the audited corpus published in 2023.",
-     "notebook", "01_metadata_overview.ipynb", "3", 19),
-    ("articles in 2024", 57, "articles", "Articles in the audited corpus published in 2024.",
-     "notebook", "01_metadata_overview.ipynb", "3", 19),
-    ("articles in 2025", 64, "articles", "Articles in the audited corpus published in 2025.",
-     "notebook", "01_metadata_overview.ipynb", "3", 19),
-    ("articles in 2026", 62, "articles", "Articles in the audited corpus published in 2026.",
-     "notebook", "01_metadata_overview.ipynb", "3", 19),
-    ("articles with ambiguous lead country", 7, "articles", None,
-     "notebook", "02_topic_country_normalization.ipynb", "12", 13),
-    ("articles with folded lead country", 34, "articles", None,
-     "notebook", "02_topic_country_normalization.ipynb", "10", 14),
-    ("articles without GitHub metrics", 19, "articles", None,
-     "notebook", "01_metadata_overview.ipynb", "3", 23),
-    ("articles without high severity finding", 11, "articles", None,
-     "notebook", "03_irs_scores.ipynb", "16", 35),
-    ("articles without senior author h-index", 5, "articles", None,
-     "notebook", "01_metadata_overview.ipynb", "3", 24),
-    ("audited articles", 286, "articles", "Articles in the audited corpus after code screening.",
-     "notebook", "01_metadata_overview.ipynb", "3", 21),
-    ("author and lab variables", 7, "variables", None,
-     "notebook", "04_association_tests.ipynb", "5", 41),
-    ("author metadata corrections proposed", 2, "corrections", None,
-     "notebook", "01_metadata_overview.ipynb", "13", 25),
-    ("bug findings", 1308, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 29),
-    ("canonical topic areas", 11, "topic areas", None,
-     "notebook", "02_topic_country_normalization.ipynb", "4", 47),
-    ("country inclusion threshold", 5, "articles", None,
-     "notebook", "02_topic_country_normalization.ipynb", "10", 13),
-    ("folded lead countries", 19, "countries", None,
-     "notebook", "02_topic_country_normalization.ipynb", "7", 15),
-    ("github and citation variables", 4, "variables", None,
-     "notebook", "04_association_tests.ipynb", "5", 42),
-    ("GitHub corrections proposed", 9, "corrections", None,
-     "notebook", "01_metadata_overview.ipynb", "13", 27),
-    ("high severity findings", 1020, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 32),
-    ("lead countries", 30, "countries", None,
-     "notebook", "02_topic_country_normalization.ipynb", "7", 13),
-    ("lead country corrections", 3, "corrections", None,
-     "notebook", "01_metadata_overview.ipynb", "13", 30),
-    ("low severity findings", 1416, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 34),
-    ("maximum IRS high", 13, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 41),
-    ("maximum IRS low", 33, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 39),
-    ("maximum IRS medium", 28, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 37),
-    ("maximum yearly median IRS medium", 11, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 43),
-    ("median IRS high", 3, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 40),
-    ("median IRS low", 15, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 38),
-    ("median IRS medium", 10, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 36),
-    ("medium severity findings", 1986, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 33),
-    ("metadata corrections accepted", 15, "corrections", None,
-     "notebook", "01_metadata_overview.ipynb", "13", 28),
-    ("metadata corrections proposed", 28, "corrections", None,
-     "notebook", "01_metadata_overview.ipynb", "13", 24),
-    ("metadata corrections rejected", 13, "corrections", None,
-     "notebook", "01_metadata_overview.ipynb", "13", 29),
-    ("methodology findings", 577, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 31),
-    ("minimum yearly median IRS medium", 9.5, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 42),
-    ("mismatch findings", 926, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 30),
-    ("missing findings", 1611, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 28),
-    ("named lead countries", 11, "countries", None,
-     "notebook", "02_topic_country_normalization.ipynb", "7", 14),
-    ("OpenAlex corrections proposed", 17, "corrections", None,
-     "notebook", "01_metadata_overview.ipynb", "13", 26),
-    ("permutations", 9999, "permutations", None,
-     "notebook", "04_association_tests.ipynb", "5", 40),
-    ("research articles before code screening", 295, "articles", None,
-     "notebook", "01_metadata_overview.ipynb", "5", 13),
-    ("retained findings", 4422, "findings", None,
-     "notebook", "03_irs_scores.ipynb", "16", 27),
-    ("share of articles with folded country", 11.9, "%", None,
-     "notebook", "02_topic_country_normalization.ipynb", "10", 15),
-    ("statistical test families", 14, "tests",
-     "Number of (families of) P-values, one per tested variable.",
-     "notebook", "04_association_tests.ipynb", "5", 38),
+    (
+        "articles excluded for missing code",
+        9,
+        "articles",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "5",
+        14,
+    ),
+    (
+        "articles in 2022",
+        43,
+        "articles",
+        "Articles in the audited corpus published in 2022.",
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        19,
+    ),
+    (
+        "articles in 2023",
+        60,
+        "articles",
+        "Articles in the audited corpus published in 2023.",
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        19,
+    ),
+    (
+        "articles in 2024",
+        57,
+        "articles",
+        "Articles in the audited corpus published in 2024.",
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        19,
+    ),
+    (
+        "articles in 2025",
+        64,
+        "articles",
+        "Articles in the audited corpus published in 2025.",
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        19,
+    ),
+    (
+        "articles in 2026",
+        62,
+        "articles",
+        "Articles in the audited corpus published in 2026.",
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        19,
+    ),
+    (
+        "articles with ambiguous lead country",
+        7,
+        "articles",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "12",
+        13,
+    ),
+    (
+        "articles with folded lead country",
+        34,
+        "articles",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "10",
+        14,
+    ),
+    (
+        "articles without GitHub metrics",
+        19,
+        "articles",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        23,
+    ),
+    (
+        "articles without high severity finding",
+        11,
+        "articles",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        35,
+    ),
+    (
+        "articles without senior author h-index",
+        5,
+        "articles",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        24,
+    ),
+    (
+        "audited articles",
+        286,
+        "articles",
+        "Articles in the audited corpus after code screening.",
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "3",
+        21,
+    ),
+    (
+        "author and lab variables",
+        7,
+        "variables",
+        None,
+        "notebook",
+        "04_association_tests.ipynb",
+        "5",
+        41,
+    ),
+    (
+        "author metadata corrections proposed",
+        2,
+        "corrections",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "13",
+        25,
+    ),
+    (
+        "bug findings",
+        1308,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        29,
+    ),
+    (
+        "canonical topic areas",
+        11,
+        "topic areas",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "4",
+        47,
+    ),
+    (
+        "country inclusion threshold",
+        5,
+        "articles",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "10",
+        13,
+    ),
+    (
+        "folded lead countries",
+        19,
+        "countries",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "7",
+        15,
+    ),
+    (
+        "github and citation variables",
+        4,
+        "variables",
+        None,
+        "notebook",
+        "04_association_tests.ipynb",
+        "5",
+        42,
+    ),
+    (
+        "GitHub corrections proposed",
+        9,
+        "corrections",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "13",
+        27,
+    ),
+    (
+        "high severity findings",
+        1020,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        32,
+    ),
+    (
+        "lead countries",
+        30,
+        "countries",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "7",
+        13,
+    ),
+    (
+        "lead country corrections",
+        3,
+        "corrections",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "13",
+        30,
+    ),
+    (
+        "low severity findings",
+        1416,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        34,
+    ),
+    (
+        "maximum IRS high",
+        13,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        41,
+    ),
+    (
+        "maximum IRS low",
+        33,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        39,
+    ),
+    (
+        "maximum IRS medium",
+        28,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        37,
+    ),
+    (
+        "maximum yearly median IRS medium",
+        11,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        43,
+    ),
+    (
+        "median IRS high",
+        3,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        40,
+    ),
+    (
+        "median IRS low",
+        15,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        38,
+    ),
+    (
+        "median IRS medium",
+        10,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        36,
+    ),
+    (
+        "medium severity findings",
+        1986,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        33,
+    ),
+    (
+        "metadata corrections accepted",
+        15,
+        "corrections",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "13",
+        28,
+    ),
+    (
+        "metadata corrections proposed",
+        28,
+        "corrections",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "13",
+        24,
+    ),
+    (
+        "metadata corrections rejected",
+        13,
+        "corrections",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "13",
+        29,
+    ),
+    (
+        "methodology findings",
+        577,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        31,
+    ),
+    (
+        "minimum yearly median IRS medium",
+        9.5,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        42,
+    ),
+    (
+        "mismatch findings",
+        926,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        30,
+    ),
+    (
+        "missing findings",
+        1611,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        28,
+    ),
+    (
+        "named lead countries",
+        11,
+        "countries",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "7",
+        14,
+    ),
+    (
+        "OpenAlex corrections proposed",
+        17,
+        "corrections",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "13",
+        26,
+    ),
+    (
+        "permutations",
+        9999,
+        "permutations",
+        None,
+        "notebook",
+        "04_association_tests.ipynb",
+        "5",
+        40,
+    ),
+    (
+        "research articles before code screening",
+        295,
+        "articles",
+        None,
+        "notebook",
+        "01_metadata_overview.ipynb",
+        "5",
+        13,
+    ),
+    (
+        "retained findings",
+        4422,
+        "findings",
+        None,
+        "notebook",
+        "03_irs_scores.ipynb",
+        "16",
+        27,
+    ),
+    (
+        "share of articles with folded country",
+        11.9,
+        "%",
+        None,
+        "notebook",
+        "02_topic_country_normalization.ipynb",
+        "10",
+        15,
+    ),
+    (
+        "statistical test families",
+        14,
+        "tests",
+        "Number of (families of) P-values, one per tested variable.",
+        "notebook",
+        "04_association_tests.ipynb",
+        "5",
+        38,
+    ),
 ]
 
 
 def real_registry():
-    return registry(*[
-        claim(
-            name,
-            value,
-            unit,
-            description,
-            location={"type": kind, "file": file, "cell_id": cell, "line": line},
-        )
-        for name, value, unit, description, kind, file, cell, line in REAL_CLAIMS
-    ])
+    return registry(
+        *[
+            claim(
+                name,
+                value,
+                unit,
+                description,
+                location={"type": kind, "file": file, "cell_id": cell, "line": line},
+            )
+            for name, value, unit, description, kind, file, cell, line in REAL_CLAIMS
+        ]
+    )
 
 
 def squash(text):
@@ -205,7 +574,7 @@ def pdf_pages(pdf_path):
     result = subprocess.run(
         [PDFINFO, str(pdf_path)], capture_output=True, text=True, check=True
     )
-    return int(re.search(r"^Pages:\s+(\d+)", result.stdout, re.M).group(1))
+    return int(re.search(r"^Pages:\s+(\d+)", result.stdout, re.MULTILINE).group(1))
 
 
 def pdf_page_lines(pdf_path, page):
@@ -222,7 +591,7 @@ def pdf_links(pdf_path):
     """Count /Link annotations, including those inside compressed object streams."""
     data = pdf_path.read_bytes()
     blobs = [data]
-    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.DOTALL):
         try:
             blobs.append(zlib.decompress(match.group(1)))
         except zlib.error:
@@ -230,13 +599,13 @@ def pdf_links(pdf_path):
     return b"\n".join(blobs).count(b"/Subtype /Link")
 
 
-def run_document(
-    tmp_path, body, claims=MAIN_CLAIMS, preamble="", options="", passes=2
-):
+def run_document(tmp_path, body, claims=MAIN_CLAIMS, preamble="", options="", passes=2):
     option_arg = "[" + options + "]" if options else ""
     (tmp_path / "claims.tex").write_text(generate(claims), encoding="utf-8")
     (tmp_path / "main.tex").write_text(
-        "\\documentclass" + option_arg + "{article}\n"
+        "\\documentclass"
+        + option_arg
+        + "{article}\n"
         + preamble
         + "\n\\input{claims.tex}\n"
         + "\\begin{document}\n"
@@ -251,6 +620,7 @@ def run_document(
             cwd=tmp_path,
             capture_output=True,
             text=True,
+            check=False,
         )
         assert result.returncode == 0, result.stdout[-4000:]
         texts.append(pdf_text(tmp_path / "main.pdf"))
@@ -263,6 +633,7 @@ def compile_once(tmp_path, name):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stdout[-4000:]
     return pdf_text(tmp_path / f"{name}.pdf")
@@ -280,6 +651,7 @@ def make_tiny_pdf(tmp_path, name="figure"):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stdout[-4000:]
 
@@ -309,10 +681,8 @@ def assert_no_overfull_vbox(tmp_path):
 
 def test_two_pass_usage_table_claims_table_and_invisible_cite(tmp_path):
     # The extra preamble input exercises re-input of claims.tex.
-    first, second = run_document(
-        tmp_path, MAIN_BODY, preamble="\\input{claims.tex}"
-    )
-    first_text, second_text = squash(first), squash(second)
+    first, second = run_document(tmp_path, MAIN_BODY, preamble="\\input{claims.tex}")
+    second_text = squash(second)
 
     assert "BEFOREAFTER" in second_text
     assert "124" in second_text
@@ -337,9 +707,7 @@ def test_two_pass_usage_table_claims_table_and_invisible_cite(tmp_path):
     assert second_rows >= 6
 
 
-SUPPLEMENT_PREAMBLE = (
-    "\\usepackage{longtable}\n\\usepackage[hidelinks]{hyperref}\n"
-)
+SUPPLEMENT_PREAMBLE = "\\usepackage{longtable}\n\\usepackage[hidelinks]{hyperref}\n"
 
 
 def two_document_sources(self_body="\\clv{self-value}"):
@@ -360,7 +728,9 @@ Description \cldesc{main-desc}.
         + "\\input{claims.tex}\n"
         + "\\begin{document}\n"
         + "\\section{Supplement}\n"
-        + "Self " + self_body + ".\n"
+        + "Self "
+        + self_body
+        + ".\n"
         + "\\claimlinkusagefile{main}\n"
         + "\\claimlinkusageself\n"
         + "\\end{document}\n"
@@ -445,9 +815,7 @@ def test_self_table_is_plain_without_hyperref(tmp_path):
 
 def test_malformed_self_line_warns_and_is_repaired(tmp_path):
     write_claims(tmp_path, registry(claim("known", 1)))
-    (tmp_path / "main.clmdata").write_text(
-        "broken,line,only,three\n", encoding="utf-8"
-    )
+    (tmp_path / "main.clmdata").write_text("broken,line,only,three\n", encoding="utf-8")
     (tmp_path / "main.tex").write_text(
         "\\documentclass{article}\n"
         + SUPPLEMENT_PREAMBLE
@@ -511,9 +879,7 @@ def test_usage_tables_need_longtable(tmp_path, command):
     (tmp_path / "main.tex").write_text(
         "\\documentclass{article}\n"
         "\\input{claims.tex}\n"
-        "\\begin{document}\n"
-        + command
-        + "\n\\end{document}\n",
+        "\\begin{document}\n" + command + "\n\\end{document}\n",
         encoding="utf-8",
     )
     result = subprocess.run(
@@ -521,6 +887,7 @@ def test_usage_tables_need_longtable(tmp_path, command):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode != 0
     assert "longtable" in log_text(tmp_path)
@@ -563,7 +930,9 @@ def test_usagefile_missing_or_empty_warns_and_prints_header(tmp_path):
     assert "Overfull \\hbox" not in log_text(tmp_path, "reader")
 
     (tmp_path / "empty.clmdata").write_text("\n\n", encoding="utf-8")
-    source = source.replace("\\claimlinkusagefile{missing}", "\\claimlinkusagefile{empty}")
+    source = source.replace(
+        "\\claimlinkusagefile{missing}", "\\claimlinkusagefile{empty}"
+    )
     (tmp_path / "reader.tex").write_text(source, encoding="utf-8")
     text = squash(compile_once(tmp_path, "reader"))
     assert "Name Used as Section Page" in text
@@ -610,9 +979,7 @@ def test_usagefile_skips_blank_lines_and_handles_special_fields(tmp_path):
 def test_usagefile_longtable_repeats_header(tmp_path):
     write_claims(tmp_path, registry(claim("main value", 7)))
     (tmp_path / "long.clmdata").write_text(
-        "".join(
-            f"main-value,value,{number},1,{number}\n" for number in range(1, 101)
-        ),
+        "".join(f"main-value,value,{number},1,{number}\n" for number in range(1, 101)),
         encoding="utf-8",
     )
     (tmp_path / "reader.tex").write_text(
@@ -753,9 +1120,7 @@ def test_starred_variants_in_moving_arguments_print_but_do_not_record(tmp_path):
     assert "Cap 124 Total papers." in text
 
     data = tmp_path / "main.clmdata"
-    assert data.read_text(encoding="utf-8").splitlines() == [
-        "silent-claim,cite,1,1,1"
-    ]
+    assert data.read_text(encoding="utf-8").splitlines() == ["silent-claim,cite,1,1,1"]
     rows = usage_rows(second)
     assert re.search(r"silent claim cite 1 1\b", rows)
     assert "number of analyzed papers" not in rows
@@ -829,6 +1194,7 @@ def test_output_directory_still_finds_clm(tmp_path):
             cwd=tmp_path,
             capture_output=True,
             text=True,
+            check=False,
         )
         assert result.returncode == 0, result.stdout[-4000:]
     assert (out / "main.clm").exists()
@@ -847,9 +1213,7 @@ def test_tilde_and_caret_strings_render_in_text_and_math(tmp_path):
 
 
 def test_hyperref_links_and_usage_table(tmp_path):
-    _, second = run_document(
-        tmp_path, MAIN_BODY, preamble="\\usepackage{hyperref}"
-    )
+    _, second = run_document(tmp_path, MAIN_BODY, preamble="\\usepackage{hyperref}")
     assert pdf_links(tmp_path / "main.pdf") > 0
     rows = usage_rows(second)
     assert re.search(r"number of analyzed papers value 1 1\b", rows)
@@ -899,6 +1263,7 @@ def test_cleveref_loaded_after_runtime_does_not_collide(tmp_path):
             cwd=tmp_path,
             capture_output=True,
             text=True,
+            check=False,
         )
         assert result.returncode == 0, result.stdout[-4000:]
     log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
@@ -909,7 +1274,9 @@ def test_cleveref_loaded_after_runtime_does_not_collide(tmp_path):
 
 def test_multipage_use_reports_page_two(tmp_path):
     claims = registry(claim("only claim", 7))
-    body = "First page.\n\\newpage\n\\section{Later}\nSee \\clv{only-claim}.\n\\clusage\n"
+    body = (
+        "First page.\n\\newpage\n\\section{Later}\nSee \\clv{only-claim}.\n\\clusage\n"
+    )
     _, second = run_document(tmp_path, body, claims=claims)
     assert re.search(r"only claim value 1 2\b", usage_rows(second))
 
@@ -921,9 +1288,7 @@ def test_special_characters_and_multiline_description(tmp_path):
         claim("silent claim", "SENTINELCITE"),
     )
     body = (
-        "BEFORE\\clcite{silent-claim}AFTER\n"
-        "\\clv{weird-value}\n"
-        "\\cldesc{weird-value}\n"
+        "BEFORE\\clcite{silent-claim}AFTER\n\\clv{weird-value}\n\\cldesc{weird-value}\n"
     )
     _, second = run_document(tmp_path, body, claims=claims)
     text = squash(second)
@@ -940,8 +1305,7 @@ def test_real_46_claim_table_is_one_page(tmp_path):
         "\\cltable*\n",
         claims=real_registry(),
         preamble=(
-            "\\usepackage{longtable}\n"
-            "\\usepackage[a4paper,margin=2.5cm]{geometry}"
+            "\\usepackage{longtable}\n\\usepackage[a4paper,margin=2.5cm]{geometry}"
         ),
         options="a4paper",
     )
@@ -1025,13 +1389,19 @@ def test_12pt_full_width_table_has_no_overfull(tmp_path):
 @pytest.mark.parametrize(
     "path",
     [
-        "experiments/very/long/directory/structure/results/tables/"
-        "some-directory-xxx/final-report-notebook.ipynb",
-        "experiments/very/long/directory/structure/results/tables/"
-        "long-directory-name-for-notes-data/final-report-notebook.ipynb",
-        "experiments/very/long/directory/structure/results/tables/"
-        "some-directory-xxx/long-directory-name-for-notebook-data/appendice/"
-        "supplement/materials/scripts/intermediate/cleane/final-report-notebook.ipynb",
+        (
+            "experiments/very/long/directory/structure/results/tables/"
+            "some-directory-xxx/final-report-notebook.ipynb"
+        ),
+        (
+            "experiments/very/long/directory/structure/results/tables/"
+            "long-directory-name-for-notes-data/final-report-notebook.ipynb"
+        ),
+        (
+            "experiments/very/long/directory/structure/results/tables/"
+            "some-directory-xxx/long-directory-name-for-notebook-data/appendice/"
+            "supplement/materials/scripts/intermediate/cleane/final-report-notebook.ipynb"
+        ),
         "/srv/claimlink/project/notebooks/absolute-report.ipynb",
     ],
     ids=["103", "119", "200", "absolute"],
@@ -1211,9 +1581,7 @@ def test_many_claims_table_compiles_and_shows_first_and_last(tmp_path):
     preamble = (
         "\\usepackage[paperheight=12000pt,paperwidth=1200pt,margin=10pt]{geometry}"
     )
-    _, second = run_document(
-        tmp_path, "\\cltable\n", claims=claims, preamble=preamble
-    )
+    _, second = run_document(tmp_path, "\\cltable\n", claims=claims, preamble=preamble)
     text = squash(second)
     assert "claim 0001" in text
     assert "claim 1000" in text
@@ -1227,9 +1595,7 @@ def test_many_claims_table_compiles_and_shows_first_and_last(tmp_path):
     ],
     ids=["tabular", "longtable"],
 )
-def test_cltable_star_expands_preamble_with_array_loaded(
-    tmp_path, command, preamble
-):
+def test_cltable_star_expands_preamble_with_array_loaded(tmp_path, command, preamble):
     _, second = run_document(
         tmp_path,
         command,
@@ -1304,9 +1670,7 @@ def test_cltable_unstarred_still_works_in_float(tmp_path):
     assert "line 1" in squash(second)
 
 
-@pytest.mark.parametrize(
-    "command", [r"\clusage", r"\clusage*"], ids=["short", "long"]
-)
+@pytest.mark.parametrize("command", [r"\clusage", r"\clusage*"], ids=["short", "long"])
 def test_usage_tables_fit_long_kind_and_header(tmp_path, command):
     claims = registry(claim("described claim", 1, description="Desc."))
     _, second = run_document(
@@ -1322,12 +1686,8 @@ def test_usage_tables_fit_long_kind_and_header(tmp_path, command):
 
 
 def test_clusage_star_breaks_across_pages(tmp_path):
-    claims = registry(
-        *[claim(f"claim {i:04d}", i) for i in range(1, 121)]
-    )
-    uses = "".join(
-        f"Value \\clv{{claim-{i:04d}}}.\n" for i in range(1, 121)
-    )
+    claims = registry(*[claim(f"claim {i:04d}", i) for i in range(1, 121)])
+    uses = "".join(f"Value \\clv{{claim-{i:04d}}}.\n" for i in range(1, 121))
     _, second = run_document(
         tmp_path,
         uses + "\\clusage*\n",
@@ -1372,6 +1732,7 @@ def test_star_variants_need_longtable(tmp_path, command):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode != 0
     log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
@@ -1392,6 +1753,7 @@ def test_letter_class_records_zero_section(tmp_path):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stdout[-4000:]
     log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
@@ -1451,6 +1813,7 @@ def test_unknown_key_is_a_latex_error(tmp_path, command):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode != 0
     log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
@@ -1519,6 +1882,7 @@ def test_artifact_value_and_claim_figure_fail_loudly(tmp_path):
             cwd=tmp_path,
             capture_output=True,
             text=True,
+            check=False,
         )
         assert result.returncode != 0
         log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
@@ -1530,9 +1894,7 @@ def test_artifact_value_and_claim_figure_fail_loudly(tmp_path):
 def test_artifact_path_error_does_not_cascade(tmp_path, key):
     make_tiny_pdf(tmp_path)
     claims = registry(claim("only claim", 1))
-    claims["artifacts"] = {
-        "only figure": {"name": "only figure", "path": "figure.pdf"}
-    }
+    claims["artifacts"] = {"only figure": {"name": "only figure", "path": "figure.pdf"}}
     write_claims(tmp_path, claims)
     (tmp_path / "main.tex").write_text(
         "\\documentclass{article}\n"
@@ -1547,6 +1909,7 @@ def test_artifact_path_error_does_not_cascade(tmp_path, key):
         cwd=tmp_path,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode != 0
     log = log_text(tmp_path)
@@ -1615,6 +1978,7 @@ def test_cli_export_compiles_from_output_directory(tmp_path, monkeypatch):
         cwd=paper,
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stdout[-4000:]
     text = squash(pdf_text(paper / "main.pdf"))

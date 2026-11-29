@@ -56,14 +56,10 @@ def _announce(output: Path) -> None:
 def _export(args: argparse.Namespace) -> int:
     _require_file(args.input)
     if args.output.exists() and not args.output.is_dir():
-        raise ClaimExportError(
-            f"output path is not a directory: {args.output}"
-        )
+        raise ClaimExportError(f"output path is not a directory: {args.output}")
     registry = storage.load(args.input)
     artifacts = registry.get("artifacts", {})
-    by_key = {
-        latex.claim_key(record["name"]): record for record in artifacts.values()
-    }
+    by_key = {latex.claim_key(record["name"]): record for record in artifacts.values()}
 
     def resolve(record: dict) -> Path:
         source = Path(record["path"])

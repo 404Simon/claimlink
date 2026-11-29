@@ -43,7 +43,9 @@ def _load_script(path):
 
 def _exec_cell(source, root):
     namespace = {"detect_location": detect_location, "root": root}
-    exec(compile(source, "<ipython-input-7-test>", "exec"), namespace)
+    exec(  # noqa: S102 - runs the cell the way IPython would
+        compile(source, "<ipython-input-7-test>", "exec"), namespace
+    )
     return namespace["result"]
 
 
@@ -112,7 +114,11 @@ def test_file_outside_project_root_is_absolute(tmp_path):
 
     location, messages = _load_script(script).run(root)
 
-    assert location == {"type": "script", "file": script.resolve().as_posix(), "line": 4}
+    assert location == {
+        "type": "script",
+        "file": script.resolve().as_posix(),
+        "line": 4,
+    }
     assert messages == []
 
 
@@ -121,7 +127,10 @@ def test_notebook_location_from_ipython(monkeypatch, tmp_path):
     cell_source = "result = detect_location(root)\n"
     shell = FakeShell(
         user_ns={"__session__": str(notebook)},
-        parent_header={"metadata": {"cellId": "cell-abc"}, "content": {"code": cell_source}},
+        parent_header={
+            "metadata": {"cellId": "cell-abc"},
+            "content": {"code": cell_source},
+        },
         prompt_count=12,
     )
     monkeypatch.setattr(builtins, "get_ipython", lambda: shell, raising=False)
@@ -133,7 +142,10 @@ def test_notebook_location_from_ipython(monkeypatch, tmp_path):
     assert location["cell_id"] == "cell-abc"
     assert location["execution_count"] == 12
     assert location["line"] == 1
-    assert location["cell_source_hash"] == hashlib.sha256(cell_source.encode("utf-8")).hexdigest()
+    assert (
+        location["cell_source_hash"]
+        == hashlib.sha256(cell_source.encode("utf-8")).hexdigest()
+    )
     assert len(location["cell_source_hash"]) == 64
     assert messages == []
 
@@ -182,13 +194,19 @@ def test_silent_run_has_no_execution_count(monkeypatch, tmp_path):
 
     assert location["execution_count"] is None
     assert location["cell_id"] == "cell-silent"
-    assert location["cell_source_hash"] == hashlib.sha256(cell_source.encode("utf-8")).hexdigest()
+    assert (
+        location["cell_source_hash"]
+        == hashlib.sha256(cell_source.encode("utf-8")).hexdigest()
+    )
 
 
 def test_declaration_in_same_cell_keeps_metadata(monkeypatch, tmp_path):
     shell = FakeShell(
         user_ns={"__session__": str(tmp_path / "nb.ipynb")},
-        parent_header={"metadata": {"cellId": "cell-7"}, "content": {"code": "helper()\n"}},
+        parent_header={
+            "metadata": {"cellId": "cell-7"},
+            "content": {"code": "helper()\n"},
+        },
         prompt_count=7,
         filename_map={"<ipython-input-7-test>": 7},
     )
@@ -205,7 +223,10 @@ def test_declaration_in_same_cell_keeps_metadata(monkeypatch, tmp_path):
 def test_declaration_in_other_cell_is_not_attributed(monkeypatch, tmp_path):
     shell = FakeShell(
         user_ns={"__session__": str(tmp_path / "nb.ipynb")},
-        parent_header={"metadata": {"cellId": "cell-other"}, "content": {"code": "helper()\n"}},
+        parent_header={
+            "metadata": {"cellId": "cell-other"},
+            "content": {"code": "helper()\n"},
+        },
         prompt_count=7,
         filename_map={"<ipython-input-7-test>": 2, "<ipython-input-7-exec>": 7},
     )
@@ -225,7 +246,10 @@ def test_nested_compile_off_by_one_keeps_metadata(monkeypatch, tmp_path):
     # the mapped number is prompt_count + 1 but its filename is the last key.
     shell = FakeShell(
         user_ns={"__session__": str(tmp_path / "nb.ipynb")},
-        parent_header={"metadata": {"cellId": "cell-nested"}, "content": {"code": "helper()\n"}},
+        parent_header={
+            "metadata": {"cellId": "cell-nested"},
+            "content": {"code": "helper()\n"},
+        },
         prompt_count=7,
         filename_map={"<ipython-input-7-exec>": 7, "<ipython-input-7-test>": 8},
     )
@@ -244,7 +268,10 @@ def test_nested_run_cell_keeps_metadata(monkeypatch, tmp_path):
     # executing cell's own compile (mapped 7), so the executing key is not last.
     shell = FakeShell(
         user_ns={"__session__": str(tmp_path / "nb.ipynb")},
-        parent_header={"metadata": {"cellId": "cell-rerun"}, "content": {"code": "helper()\n"}},
+        parent_header={
+            "metadata": {"cellId": "cell-rerun"},
+            "content": {"code": "helper()\n"},
+        },
         prompt_count=7,
         filename_map={"<ipython-input-7-test>": 7, "<ipython-input-7-exec>": 8},
     )
@@ -261,7 +288,10 @@ def test_nested_run_cell_keeps_metadata(monkeypatch, tmp_path):
 def test_duplicate_map_values_use_insertion_order(monkeypatch, tmp_path):
     shell = FakeShell(
         user_ns={"__session__": str(tmp_path / "nb.ipynb")},
-        parent_header={"metadata": {"cellId": "cell-dup"}, "content": {"code": "helper()\n"}},
+        parent_header={
+            "metadata": {"cellId": "cell-dup"},
+            "content": {"code": "helper()\n"},
+        },
         prompt_count=7,
         filename_map={"<ipython-input-7-test>": 7, "<ipython-input-7-exec>": 7},
     )
@@ -292,14 +322,20 @@ def test_silent_run_with_store_history_has_no_execution_count(monkeypatch, tmp_p
 
     assert location["execution_count"] is None
     assert location["cell_id"] == "cell-silent-store"
-    assert location["cell_source_hash"] == hashlib.sha256(cell_source.encode("utf-8")).hexdigest()
+    assert (
+        location["cell_source_hash"]
+        == hashlib.sha256(cell_source.encode("utf-8")).hexdigest()
+    )
     assert messages == []
 
 
 def test_pseudo_filename_keeps_executing_cell_metadata(monkeypatch, tmp_path):
     shell = FakeShell(
         user_ns={"__session__": str(tmp_path / "nb.ipynb")},
-        parent_header={"metadata": {"cellId": "cell-timed"}, "content": {"code": "helper()\n"}},
+        parent_header={
+            "metadata": {"cellId": "cell-timed"},
+            "content": {"code": "helper()\n"},
+        },
         prompt_count=7,
         filename_map={"<ipython-input-7-exec>": 7},
     )
@@ -307,7 +343,9 @@ def test_pseudo_filename_keeps_executing_cell_metadata(monkeypatch, tmp_path):
     source = "result = detect_location(root)\n"
     namespace = {"detect_location": detect_location, "root": tmp_path}
 
-    exec(compile(source, "<timed exec>", "exec"), namespace)
+    exec(  # noqa: S102 - runs the cell the way IPython would
+        compile(source, "<timed exec>", "exec"), namespace
+    )
 
     location, messages = namespace["result"]
     assert location["cell_id"] == "cell-timed"
@@ -333,7 +371,9 @@ def test_notebook_file_from_vscode_global(monkeypatch, tmp_path):
 def test_notebook_file_from_environment(monkeypatch, tmp_path):
     notebook = tmp_path / "env.ipynb"
     monkeypatch.setenv("JPY_SESSION_NAME", str(notebook))
-    shell = FakeShell(parent_header={"metadata": {"cellId": "cell-env"}}, prompt_count=1)
+    shell = FakeShell(
+        parent_header={"metadata": {"cellId": "cell-env"}}, prompt_count=1
+    )
     monkeypatch.setattr(builtins, "get_ipython", lambda: shell, raising=False)
 
     location, messages = _exec_cell("result = detect_location(root)\n", tmp_path)
@@ -404,7 +444,7 @@ def test_embedded_nul_filename_does_not_raise(monkeypatch, tmp_path):
     )
     namespace = {"detect_location": detect_location, "root": tmp_path}
 
-    exec(code, namespace)
+    exec(code, namespace)  # noqa: S102 - runs the cell the way IPython would
 
     location, messages = namespace["result"]
     assert location["file"] is None
@@ -442,7 +482,9 @@ def test_nbconvert_marker_supplies_notebook_and_cell_id(monkeypatch, tmp_path):
         "cell_id": "cell-marker",
         "execution_count": 7,
         "line": 1,
-        "cell_source_hash": hashlib.sha256(b"result = detect_location(root)\n").hexdigest(),
+        "cell_source_hash": hashlib.sha256(
+            b"result = detect_location(root)\n"
+        ).hexdigest(),
     }
     assert messages == []
 
@@ -474,5 +516,9 @@ def test_reports_test_file_not_package_internals():
     expected_line = inspect.currentframe().f_lineno + 1
     location, messages = detect_location(project_root)
 
-    assert location == {"type": "script", "file": "tests/test_location.py", "line": expected_line}
+    assert location == {
+        "type": "script",
+        "file": "tests/test_location.py",
+        "line": expected_line,
+    }
     assert messages == []

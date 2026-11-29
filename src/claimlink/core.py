@@ -29,8 +29,7 @@ def claim(
     for label, argument in (("unit", unit), ("description", description)):
         if argument is not None and not isinstance(argument, str):
             raise TypeError(
-                f"claim {label} must be a string or None, "
-                f"got {type(argument).__name__}"
+                f"claim {label} must be a string or None, got {type(argument).__name__}"
             )
     for label, text in (("name", name), ("unit", unit), ("description", description)):
         if text is not None:
