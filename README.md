@@ -1,6 +1,6 @@
 # ClaimLink
 
-Track scientific claims in Python and use their values in LaTeX without copying numbers by hand.
+Ensure scientific claims in Python and LaTeX stay in sync, without copying numbers by hand.
 
 ```python
 from claimlink import claim
@@ -15,11 +15,13 @@ claim(
 )
 ```
 
-Every call records the value, optionally unit and description, the caller's source location and a timestamp in `claim-lock.json` in the project root (the current directory, or `CLAIMLINK_ROOT` when set). Re-running a changed value updates the file and emits a warning.
+Calling `claim(...)` records the value, optionally the unit and description, the caller's source location and a timestamp in `claim-lock.json`. Re-running with a changed value updates the file and emits a warning.
 
 ## Install
 
-TODO
+```bash
+pip install claimlink
+```
 
 ## Export to LaTeX
 
@@ -28,19 +30,11 @@ claimlink export
 claimlink export --input claim-lock.json --output ../Paper
 ```
 
-`--output` is the destination directory. ClaimLink writes `claimlink/claims.tex`, `claimlink/figures/` and `claimlink/tables/` there. The default destination is the current directory.
+ClaimLink writes `claimlink/claims.tex`, `claimlink/figures/` and `claimlink/tables/` into the `--output`-Directory. `claims.tex` is overwritten on every export and defines one `\csname` block per claim plus a small runtime:
 
-`claims.tex` is overwritten on every export and defines one `\csname` block per claim plus a small runtime:
+Commit `claim-lock.json` and treat `claimlink/` as generated.
 
-```latex
-% key: number-of-analyzed-papers
-\expandafter\def\csname clname@number-of-analyzed-papers\endcsname{number of analyzed papers}
-\expandafter\def\csname clv@number-of-analyzed-papers\endcsname{124}
-\expandafter\def\csname clunit@number-of-analyzed-papers\endcsname{papers}
-\expandafter\def\csname cldesc@number-of-analyzed-papers\endcsname{Total number of papers included in the analysis.}
-```
-
-Use it in the paper:
+In your paper you can then use the claims like this:
 
 ```latex
 \input{claimlink/claims.tex}
@@ -48,13 +42,11 @@ Use it in the paper:
 The analysis includes \clv{number-of-analyzed-papers} papers.
 ```
 
-Commit `claim-lock.json` and treat `claimlink/` as generated.
-
-If your publisher requires a flattened folder structure and no macros or inputs in the `paper.tex`, [`docs/submission-buildstep/`](docs/submission-buildstep/README.md) shows a `latexmkrc` that adds a buildstep providing exactly that.
+If your publisher requires a flattened submission with no macros or `\input` in the paper, [`docs/submission-buildstep/`](docs/submission-buildstep/README.md) shows a `latexmkrc` that builds the PDF from a generated single-file copy while the source keeps the claim commands.
 
 ## Figures and tables
 
-Pass figure or table objects to `artifact()`. ClaimLink saves it next to the lock and records its path, description, source location, hash and size.
+Pass figure or table objects to `artifact()`. ClaimLink saves them next to the lock and records their path, description, source location, hash and size.
 
 ```python
 from claimlink import artifact
@@ -68,29 +60,16 @@ artifact("main results", df, index=False, float_format="%.2f")
 # artifacts/main-results.tex
 ```
 
-Supported payloads are objects with `savefig`, `write_image`, `to_latex` or `save` and raw LaTeX strings. `description` is ClaimLink metadata. All other keywords are forwarded to the saver, except `format`, which selects the filename suffix.
-
-Use the tracked files in LaTeX:
+Supported payloads are objects with `savefig`, `write_image`, `to_latex` or `save`, plus raw LaTeX strings. `description` is ClaimLink metadata, all other keywords are forwarded to the saver, except `format`, which selects the filename suffix. Use them in LaTeX:
 
 ```latex
-\begin{figure}
-  \centering
-  \clfig[width=\linewidth]{training-loss}
-  \caption{Training and validation loss.}
-\end{figure}
-
-\begin{table}
-  \centering
-  \cltab{main-results}
-  \caption{Main benchmark results.}
-\end{table}
+\clfig[width=\linewidth]{training-loss}  % in a figure float
+\cltab{main-results}                     % in a table float
 ```
 
-If your publisher does not accept `\input` or custom macros, [`docs/single-file-submission/`](docs/single-file-submission/single-file-submission.md) shows a `latexmkrc` that builds the PDF from a generated single-file copy while the source keeps the claim commands.
+## Keys and commands
 
-## Claim keys and commands
-
-Keys get derived from the claim name. Names that map to the same key abort the export.
+Keys are derived from claim names; names that map to the same key abort the export.
 
 | Command                                        | Effect                                                                |
 | ---------------------------------------------- | --------------------------------------------------------------------- |
@@ -99,13 +78,13 @@ Keys get derived from the claim name. Names that map to the same key abort the e
 | `\clcite{key}`                                 | Print nothing and record a `cite` use.                                |
 | `\clvalue{key}`                                | Expandable integer/plain-decimal accessor that records nothing.       |
 
-`\clvalue` is an expandable accessor for integer and plain-decimal claims. It records no usage, so pair it with `\clcite` when the occurrence should be tracked:
+`\clvalue` handles only integers and plain decimals and records no usage, so pair it with `\clcite` when the occurrence should be recorded:
 
 ```latex
 \clcite{retained-findings}\num{\clvalue{retained-findings}}
 ```
 
-## Claims table and usage (join) table
+## Claims and usage tables
 
 ```latex
 \cltable   % tabular, inside a float
@@ -114,9 +93,7 @@ Keys get derived from the claim name. Names that map to the same key abort the e
 \clusage*  % longtable usage table
 ```
 
-## Join table across documents
-
-Each compile writes `<jobname>.clmdata` in the LaTeX build directory. You can print multiple usage tables from those files with no extra CLI step (e.g. to print usage tables for both the main paper as well as the supplement in the supplement):
+Each compile writes `<jobname>.clmdata` in the LaTeX build directory. Print usage tables from any of those files with no extra CLI step (e.g. for both the main paper and the supplement):
 
 ```latex
 \usepackage{longtable}  % required by both commands
@@ -127,8 +104,7 @@ Each compile writes `<jobname>.clmdata` in the LaTeX build directory. You can pr
 
 ## Notebooks with nbconvert
 
-JupyterLab works with no extra setup, a plain `jupyter nbconvert --execute` however does not tell the kernel which notebook or cell it is running.
-To get these fields, please use our bundled preprocessor instead of `--execute`:
+JupyterLab works with no extra setup. A plain `jupyter nbconvert --execute` however does not tell the kernel which notebook or cell it runs, so use our bundled preprocessor instead:
 
 ```bash
 pip install "claimlink[nbconvert]"
