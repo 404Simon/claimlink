@@ -1,6 +1,6 @@
 [project]
 name = "claimlink"
-version = "0.1.0"
+version = "1.0.0"
 description = "Lightweight scientific claim tracking and Python-to-LaTeX integration."
 readme = "README.md"
 license = "MIT"
