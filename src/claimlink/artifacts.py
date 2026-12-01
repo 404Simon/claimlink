@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import os
 import tempfile
-import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +13,7 @@ from .errors import (
     ArtifactError,
     ClaimExportError,
     ClaimLocationUnavailableWarning,
+    warn_if_verbose,
 )
 
 
@@ -74,7 +74,7 @@ def artifact(
 
     current, unavailable = location.detect_location(root)
     for message in unavailable:
-        warnings.warn(
+        warn_if_verbose(
             f"Artifact {name!r}: {message}.",
             ClaimLocationUnavailableWarning,
             stacklevel=2,
@@ -102,16 +102,32 @@ def artifact(
         raise
 
     now = _now()
-    created_at = (existing.get("created_at") or now) if existing else now
+    path_record = f"artifacts/{target.name}"
+    file_record = {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+    created_at = existing.get("created_at") if existing else None
+    previous_updated_at = existing.get("updated_at") if existing else None
+    valid_created_at = isinstance(created_at, str) and bool(created_at)
+    valid_updated_at = isinstance(previous_updated_at, str) and bool(
+        previous_updated_at
+    )
+    changed = (
+        existing is None
+        or not valid_created_at
+        or not valid_updated_at
+        or existing.get("path") != path_record
+        or existing.get("description") != description
+        or existing.get("location") != current
+        or existing.get("file") != file_record
+    )
     artifacts = dict(artifacts)
     artifacts[name] = {
         "name": name,
-        "path": f"artifacts/{target.name}",
+        "path": path_record,
         "description": description,
         "location": current,
-        "file": {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)},
-        "created_at": created_at,
-        "updated_at": now,
+        "file": file_record,
+        "created_at": created_at if valid_created_at else now,
+        "updated_at": now if changed else previous_updated_at,
     }
     registry["artifacts"] = artifacts
     try:

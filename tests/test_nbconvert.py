@@ -36,6 +36,7 @@ def kernel_name(tmp_path, monkeypatch):
                 ],
                 "display_name": "claimlink test",
                 "language": "python",
+                "env": {"CLAIMLINK_VERBOSE": "true"},
             }
         )
     )

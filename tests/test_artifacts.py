@@ -23,6 +23,7 @@ LOCK = "claim-lock.json"
 @pytest.fixture(autouse=True)
 def _isolated_project(tmp_path, monkeypatch):
     monkeypatch.delenv("CLAIMLINK_ROOT", raising=False)
+    monkeypatch.setenv("CLAIMLINK_VERBOSE", "true")
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -304,10 +305,98 @@ def test_location_is_refreshed_on_reregistration(tmp_path, monkeypatch):
     )
 
     artifact("Moving", SavefigPayload())
+    lock = tmp_path / LOCK
+    registry = load(lock)
+    registry["artifacts"]["Moving"]["updated_at"] = "2000-01-01T00:00:00Z"
+    save(lock, registry)
+
     artifact("Moving", SavefigPayload())
 
-    record = load(tmp_path / LOCK)["artifacts"]["Moving"]
+    record = load(lock)["artifacts"]["Moving"]
     assert record["location"] == second
+    assert record["updated_at"] != "2000-01-01T00:00:00Z"
+
+
+def _fixed_location(monkeypatch, location):
+    monkeypatch.setattr(
+        artifacts_module,
+        "location",
+        SimpleNamespace(detect_location=lambda root: (location, [])),
+    )
+
+
+def test_unchanged_reregistration_keeps_updated_at(tmp_path, monkeypatch):
+    _fixed_location(monkeypatch, {"type": "script", "file": "a.py", "line": 1})
+    artifact("Stable", SavefigPayload(b"same"))
+    lock = tmp_path / LOCK
+    registry = load(lock)
+    registry["artifacts"]["Stable"]["updated_at"] = "2000-01-01T00:00:00Z"
+    save(lock, registry)
+
+    artifact("Stable", SavefigPayload(b"same"))
+
+    assert load(lock)["artifacts"]["Stable"]["updated_at"] == "2000-01-01T00:00:00Z"
+
+    artifact("Stable", SavefigPayload(b"different"))
+
+    assert load(lock)["artifacts"]["Stable"]["updated_at"] != "2000-01-01T00:00:00Z"
+
+
+def test_description_change_refreshes_updated_at(tmp_path, monkeypatch):
+    _fixed_location(monkeypatch, {"type": "script", "file": "a.py", "line": 1})
+    artifact("Stable", SavefigPayload(b"same"), description="first")
+    lock = tmp_path / LOCK
+    registry = load(lock)
+    registry["artifacts"]["Stable"]["updated_at"] = "2000-01-01T00:00:00Z"
+    save(lock, registry)
+
+    artifact("Stable", SavefigPayload(b"same"), description="second")
+
+    record = load(lock)["artifacts"]["Stable"]
+    assert record["description"] == "second"
+    assert record["updated_at"] != "2000-01-01T00:00:00Z"
+
+
+@pytest.mark.parametrize(
+    ("created_at", "updated_at"),
+    [(None, 12345), ("1999-01-01T00:00:00Z", "")],
+    ids=["missing-created", "empty-updated"],
+)
+def test_invalid_timestamps_are_healed(tmp_path, monkeypatch, created_at, updated_at):
+    _fixed_location(monkeypatch, {"type": "script", "file": "a.py", "line": 1})
+    artifact("Clock", SavefigPayload())
+    lock = tmp_path / LOCK
+    registry = load(lock)
+    registry["artifacts"]["Clock"]["created_at"] = created_at
+    registry["artifacts"]["Clock"]["updated_at"] = updated_at
+    save(lock, registry)
+
+    artifact("Clock", SavefigPayload())
+
+    record = load(lock)["artifacts"]["Clock"]
+    assert len(record["created_at"]) == 20
+    assert len(record["updated_at"]) == 20
+    assert record["created_at"] <= record["updated_at"]
+
+
+def test_unavailable_location_is_quiet_by_default(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAIMLINK_VERBOSE", "false")
+    monkeypatch.setattr(
+        artifacts_module,
+        "location",
+        SimpleNamespace(
+            detect_location=lambda root: (
+                {"type": "script", "file": None, "line": 1},
+                ["source file is not available"],
+            )
+        ),
+    )
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        artifact("Lonely", SavefigPayload())
+
+    assert caught == []
 
 
 def test_claim_key_collision_is_rejected(tmp_path):

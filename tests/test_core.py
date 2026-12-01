@@ -27,6 +27,7 @@ LOCK = "claim-lock.json"
 @pytest.fixture(autouse=True)
 def _isolated_project(tmp_path, monkeypatch):
     monkeypatch.delenv("CLAIMLINK_ROOT", raising=False)
+    monkeypatch.setenv("CLAIMLINK_VERBOSE", "true")
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -146,7 +147,7 @@ def test_claim_names_are_distinct_by_exact_text(tmp_path):
     assert len(load(tmp_path / LOCK)["claims"]) == 3
 
 
-def test_same_value_keeps_created_at_and_refreshes_updated_at(tmp_path):
+def test_same_value_keeps_created_at_and_updated_at(tmp_path):
     _record("stable", 7)
     path = tmp_path / LOCK
     registry = load(path)
@@ -159,8 +160,133 @@ def test_same_value_keeps_created_at_and_refreshes_updated_at(tmp_path):
     assert caught == []
     record = load(path)["claims"]["stable"]
     assert record["created_at"] == "2000-01-01T00:00:00Z"
+    assert record["updated_at"] == "2000-01-01T00:00:00Z"
+
+
+def test_quiet_by_default_without_claimlink_verbose(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAIMLINK_VERBOSE", raising=False)
+    _record("papers", 124)
+
+    caught = _record("papers", 130)
+
+    assert caught == []
+    assert load(tmp_path / LOCK)["claims"]["papers"]["value"] == 130
+
+
+def test_value_change_refreshes_updated_at(tmp_path):
+    _record("papers", 124)
+    path = tmp_path / LOCK
+    registry = load(path)
+    registry["claims"]["papers"]["updated_at"] = "2000-01-01T00:00:00Z"
+    save(path, registry)
+
+    _record("papers", 130)
+
+    assert load(path)["claims"]["papers"]["updated_at"] != "2000-01-01T00:00:00Z"
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ({"unit": "papers"}, {"unit": "articles"}),
+        ({"description": "elapsed"}, {"description": "wall time"}),
+    ],
+    ids=["unit", "description"],
+)
+def test_metadata_change_refreshes_updated_at(tmp_path, first, second):
+    _record("papers", 124, **first)
+    path = tmp_path / LOCK
+    registry = load(path)
+    registry["claims"]["papers"]["updated_at"] = "2000-01-01T00:00:00Z"
+    save(path, registry)
+
+    _record("papers", 124, **second)
+
+    record = load(path)["claims"]["papers"]
+    for field, value in second.items():
+        assert record[field] == value
     assert record["updated_at"] != "2000-01-01T00:00:00Z"
+
+
+def test_moved_location_keeps_updated_at(tmp_path):
+    stored = _stored(name="seeded", value=1)
+    save(tmp_path / LOCK, {"schema_version": 1, "claims": {"seeded": stored}})
+
+    _record("seeded", 1)
+
+    record = load(tmp_path / LOCK)["claims"]["seeded"]
+    assert record["location"] == stored["location"]
+    assert record["updated_at"] == "1999-01-01T00:00:00Z"
+
+
+def test_value_and_location_warnings_are_quiet_by_default(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAIMLINK_VERBOSE", raising=False)
+    stored = _stored(name="shared", value=1)
+    save(tmp_path / LOCK, {"schema_version": 1, "claims": {"shared": stored}})
+
+    caught = _record("shared", 2)
+
+    assert caught == []
+
+
+def test_value_change_warning_points_at_the_caller(tmp_path):
+    claim("papers", 124)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        line = inspect.currentframe().f_lineno + 1
+        claim("papers", 130)
+
+    warnings_found = _of(caught, ClaimValueChangedWarning)
+    assert len(warnings_found) == 1
+    assert Path(warnings_found[0].filename).resolve() == Path(__file__).resolve()
+    assert warnings_found[0].lineno == line
+
+
+def test_location_change_warning_points_at_the_caller(tmp_path):
+    _record("shared", 1)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        line = inspect.currentframe().f_lineno + 1
+        claim("shared", 2)
+
+    warnings_found = _of(caught, ClaimLocationChangedWarning)
+    assert len(warnings_found) == 1
+    assert Path(warnings_found[0].filename).resolve() == Path(__file__).resolve()
+    assert warnings_found[0].lineno == line
+
+
+def test_canonically_equal_value_keeps_stored_json(tmp_path):
+    stored = _stored(name="ordered", value={"b": 1, "a": 2}, value_type="dict")
+    save(tmp_path / LOCK, {"schema_version": 1, "claims": {"ordered": stored}})
+    before = (tmp_path / LOCK).read_bytes()
+
+    _record("ordered", {"a": 2, "b": 1})
+
+    assert (tmp_path / LOCK).read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("created_at", "updated_at"),
+    [("missing", 12345), ("1999-01-01T00:00:00Z", "")],
+    ids=["missing-created", "empty-updated"],
+)
+def test_missing_or_invalid_timestamps_are_healed(tmp_path, created_at, updated_at):
+    stored = _stored(name="clocked", value=1)
+    if created_at == "missing":
+        stored.pop("created_at")
+    else:
+        stored["created_at"] = created_at
+    stored["updated_at"] = updated_at
+    save(tmp_path / LOCK, {"schema_version": 1, "claims": {"clocked": stored}})
+
+    _record("clocked", 1)
+
+    record = load(tmp_path / LOCK)["claims"]["clocked"]
+    assert len(record["created_at"]) == 20
     assert len(record["updated_at"]) == 20
+    assert record["created_at"] <= record["updated_at"]
 
 
 def test_value_change_warns_with_exact_message(tmp_path):
@@ -197,7 +323,9 @@ def test_missing_value_type_does_not_warn_on_unchanged_value(tmp_path):
     caught = _record("legacy", 5)
 
     assert not _of(caught, ClaimValueChangedWarning)
-    assert load(tmp_path / LOCK)["claims"]["legacy"]["value_type"] == "int"
+    record = load(tmp_path / LOCK)["claims"]["legacy"]
+    assert record["value_type"] == "int"
+    assert record["updated_at"] != "1999-01-01T00:00:00Z"
 
 
 @pytest.mark.parametrize(
@@ -297,6 +425,7 @@ def test_malformed_stored_location_is_silently_replaced(tmp_path, seeded):
     _record("fresh", 1)
     claims = load(tmp_path / LOCK)["claims"]
     assert claims["mended"]["location"] == claims["fresh"]["location"]
+    assert claims["mended"]["updated_at"] != "1999-01-01T00:00:00Z"
 
 
 def test_stored_name_is_healed_to_the_claim_key(tmp_path):
@@ -351,7 +480,12 @@ def test_notebook_rerun_keeps_first_execution_count(monkeypatch, tmp_path):
     )
 
 
-def test_unavailable_notebook_metadata_warns_per_message(monkeypatch, tmp_path):
+@pytest.mark.parametrize("verbose", [True, False], ids=["verbose", "quiet"])
+def test_unavailable_notebook_metadata_warns_only_when_verbose(
+    monkeypatch, tmp_path, verbose
+):
+    monkeypatch.setenv("CLAIMLINK_VERBOSE", "true" if verbose else "false")
+
     class FakeShell:
         user_ns: ClassVar[dict] = {}
         parent_header: ClassVar[dict] = {}
@@ -365,11 +499,16 @@ def test_unavailable_notebook_metadata_warns_per_message(monkeypatch, tmp_path):
             {"claim": claim},
         )
 
-    messages = [str(w.message) for w in _of(caught, ClaimLocationUnavailableWarning)]
-    assert messages == [
+    warnings_found = _of(caught, ClaimLocationUnavailableWarning)
+    if not verbose:
+        assert warnings_found == []
+        return
+    assert [str(w.message) for w in warnings_found] == [
         "Claim 'nb': notebook filename is not available from this frontend.",
         "Claim 'nb': notebook cell id is not available from this frontend.",
     ]
+    assert {w.filename for w in warnings_found} == {"<ipython-input-1-x>"}
+    assert {w.lineno for w in warnings_found} == {1}
 
 
 def test_unsupported_value_raises_and_writes_nothing(tmp_path):

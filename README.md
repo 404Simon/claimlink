@@ -15,7 +15,9 @@ claim(
 )
 ```
 
-Calling `claim(...)` records the value, optionally the unit and description, the caller's source location and a timestamp in `claim-lock.json`. Re-running with a changed value updates the file and emits a warning.
+Calling `claim(...)` records the value, optionally the unit and description, the caller's source location and a timestamp in `claim-lock.json`.
+
+Warnings for changed value, moved declaration location or unavailable source location are quiet by default. Set `CLAIMLINK_VERBOSE` to `true` to print them.
 
 ## Install
 

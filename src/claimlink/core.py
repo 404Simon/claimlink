@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import warnings
 from datetime import datetime, timezone
 
 from . import location, serialization, storage
@@ -11,6 +10,7 @@ from .errors import (
     ClaimLocationChangedWarning,
     ClaimLocationUnavailableWarning,
     ClaimValueChangedWarning,
+    warn_if_verbose,
 )
 
 
@@ -48,7 +48,7 @@ def claim(
     registry = storage.load(path)
     current, unavailable = location.detect_location(root)
     for message in unavailable:
-        warnings.warn(
+        warn_if_verbose(
             f"Claim {name!r}: {message}.",
             ClaimLocationUnavailableWarning,
             stacklevel=2,
@@ -70,8 +70,11 @@ def claim(
         }
     else:
         previous = existing.get("value")
-        if serialization.canonical(previous) != serialization.canonical(normalized):
-            warnings.warn(
+        value_changed = serialization.canonical(previous) != serialization.canonical(
+            normalized
+        )
+        if value_changed:
+            warn_if_verbose(
                 f"Claim {name!r} changed:\n"
                 f"  Previous value: {json.dumps(previous, ensure_ascii=False)}\n"
                 f"  New value:      {json.dumps(normalized, ensure_ascii=False)}\n\n"
@@ -80,13 +83,15 @@ def claim(
                 stacklevel=2,
             )
         canonical = existing.get("location")
+        location_changed = False
         if not isinstance(canonical, dict) or canonical.get("type") not in (
             "script",
             "notebook",
         ):
             canonical = current
+            location_changed = True
         elif _identity(canonical) != _identity(current):
-            warnings.warn(
+            warn_if_verbose(
                 f"Claim {name!r} was declared from a different location:\n"
                 f"  Canonical location: {_describe(canonical)}\n"
                 f"  Current location:   {_describe(current)}\n"
@@ -94,16 +99,31 @@ def claim(
                 ClaimLocationChangedWarning,
                 stacklevel=2,
             )
+        changed = (
+            value_changed
+            or location_changed
+            or existing.get("value_type") != vtype
+            or existing.get("unit") != unit
+            or existing.get("description") != description
+        )
+        created_at = existing.get("created_at")
+        previous_updated_at = existing.get("updated_at")
+        valid_created_at = isinstance(created_at, str) and bool(created_at)
+        valid_updated_at = isinstance(previous_updated_at, str) and bool(
+            previous_updated_at
+        )
+        if not valid_created_at or not valid_updated_at:
+            changed = True
         record = {
             **existing,
             "name": name,
-            "value": normalized,
+            "value": previous if not value_changed else normalized,
             "location": canonical,
             "value_type": vtype,
             "unit": unit,
             "description": description,
-            "created_at": existing.get("created_at") or now,
-            "updated_at": now,
+            "created_at": created_at if valid_created_at else now,
+            "updated_at": now if changed else previous_updated_at,
         }
     claims[name] = record
     storage.save(path, registry)
