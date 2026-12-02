@@ -46,6 +46,17 @@ The analysis includes \clv{number-of-analyzed-papers} papers.
 
 If your publisher requires a flattened submission with no macros or `\input` in the paper, [`docs/submission-buildstep/`](docs/submission-buildstep/README.md) shows a `latexmkrc` that builds the PDF from a generated single-file copy while the source keeps the claim commands.
 
+## Usage records
+
+Each compile writes `<jobname>.clmdata`. Turn such a file into a JSON usage record that links numbers from a manuscript to the claims table with:
+
+```bash
+claimlink usage --input main.clmdata
+claimlink usage --input main.clmdata --lock paper/claim-lock.json --output usage.json
+```
+
+`--lock` defaults to `claim-lock.json` in the current directory (or `CLAIMLINK_ROOT`), `--output` to the input path with a `.json` suffix.
+
 ## Figures and tables
 
 Pass figure or table objects to `artifact()`. ClaimLink saves them next to the lock and records their path, description, source location, hash and size.

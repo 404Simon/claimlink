@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import stat
@@ -9,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from .errors import ClaimLockError
+from .serialization import canonical
 
 LOCK_FILENAME = "claim-lock.json"
 SCHEMA_VERSION = 1
@@ -25,6 +27,11 @@ def project_root() -> Path:
 def lock_path(project_root: Path) -> Path:
     """Return the lock file path for a project root."""
     return project_root / LOCK_FILENAME
+
+
+def fingerprint(registry: dict) -> str:
+    """Return the SHA-256 hex digest of a registry's canonical serialization."""
+    return hashlib.sha256(canonical(registry).encode("utf-8")).hexdigest()
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:

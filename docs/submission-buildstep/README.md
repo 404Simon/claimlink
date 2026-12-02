@@ -27,6 +27,8 @@ The hook copies `build/<main-stem>.pdf` to `<main-stem>.pdf` in the project root
 
 The ClaimLinks usage table commands (`\cltable`, `\clusage`, `\claimlinkusagefile` and `\claimlinkusageself`) need the runtime and a previous LaTeX pass. Put them into a supplement.
 
+For a JSON record instead of printed tables, run `claimlink usage` on `<jobname>.clmdata` after the build (see the main README).
+
 When a build includes `supplement.tex`, the hook first builds the source main in a `File::Temp` directory outside `build/` to record `claimusage.clmdata`, copies it to `<main-stem>.clmdata`, and removes the temp directory. There is no `build/usage`. The build fails if that source build, the copy, or a `\claimlinkusagefile{...}` data file referenced by the supplement is missing.
 
 The hook touches only ClaimLink commands and `claimlink/` paths:

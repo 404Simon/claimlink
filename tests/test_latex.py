@@ -2,6 +2,7 @@
 
 import pytest
 
+from claimlink import storage
 from claimlink.errors import ClaimExportError
 from claimlink.latex import claim_key, escape, format_value, generate
 
@@ -71,7 +72,8 @@ def test_claim_key_rejects_names_without_usable_characters(name):
 
 
 def test_generate_starts_with_header_and_contains_runtime():
-    out = generate(registry(claim("alpha", 1)))
+    reg = registry(claim("alpha", 1))
+    out = generate(reg)
     assert out.startswith(HEADER + "\n")
     for marker in (
         r"\protected\def\clv",
@@ -85,6 +87,10 @@ def test_generate_starts_with_header_and_contains_runtime():
         r"\makeatother",
     ):
         assert marker in out
+    # The lock header must be defined after \makeatletter and before the stream opens.
+    lockhash = rf"\def\claimlink@lockhash{{{storage.fingerprint(reg)}}}"
+    assert out.index(r"\makeatletter") < out.index(lockhash)
+    assert out.index(lockhash) < out.index(r"\immediate\openout\claimlink@datafile")
 
 
 def test_generate_uses_namespaced_private_macros():

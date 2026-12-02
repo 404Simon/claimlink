@@ -13,6 +13,7 @@ from claimlink.errors import ClaimLockError
 from claimlink.storage import (
     LOCK_FILENAME,
     SCHEMA_VERSION,
+    fingerprint,
     load,
     lock_path,
     project_root,
@@ -71,6 +72,14 @@ def test_round_trip_sorts_claims_and_formats_json(tmp_path):
     assert raw.endswith("}\n")
     assert json.loads(raw) == registry
     assert list(load(path)["claims"]) == ["alpha claim", "zeta claim"]
+
+
+def test_fingerprint_matches_a_fixed_canonical_digest():
+    registry = {"schema_version": 1, "claims": {"a": {"value": 1}}}
+    assert (
+        fingerprint(registry)
+        == "a9def48698d91d98e9cd45b37b35c8eedd13836ee29a51813b2da90903326506"
+    )
 
 
 def test_unicode_and_nested_values_round_trip(tmp_path):

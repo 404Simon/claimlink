@@ -25,6 +25,10 @@ class ClaimExportError(Exception):
     """Claims could not be exported to LaTeX."""
 
 
+class ClaimUsageError(Exception):
+    """A .clmdata usage file is malformed or was built from another lock."""
+
+
 class ArtifactError(Exception):
     """An artifact could not be saved or would overwrite another file."""
 

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import sys
 from pathlib import Path
 
-from claimlink import latex, storage
-from claimlink.errors import ClaimExportError, ClaimLockError
+from claimlink import latex, storage, usage
+from claimlink.errors import ClaimExportError, ClaimLockError, ClaimUsageError
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -28,6 +29,15 @@ def _build_parser() -> argparse.ArgumentParser:
         help="destination directory for the claimlink/ export tree",
     )
     export.set_defaults(handler=_export)
+    usage_cmd = commands.add_parser(
+        "usage", help="write a JSON usage record from a .clmdata file"
+    )
+    usage_cmd.add_argument("--input", type=Path, required=True)
+    usage_cmd.add_argument(
+        "--lock", type=Path, default=storage.project_root() / storage.LOCK_FILENAME
+    )
+    usage_cmd.add_argument("--output", type=Path)
+    usage_cmd.set_defaults(handler=_usage)
     return parser
 
 
@@ -106,10 +116,27 @@ def _export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _usage(args: argparse.Namespace) -> int:
+    _require_file(args.input)
+    payload = usage.collect(args.input, args.lock)
+    output = args.output or args.input.with_suffix(".json")
+    output.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    _announce(output)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (ClaimLockError, ClaimExportError, OSError, UnicodeError) as exc:
+    except (
+        ClaimLockError,
+        ClaimExportError,
+        ClaimUsageError,
+        OSError,
+        UnicodeError,
+    ) as exc:
         print(f"claimlink: error: {exc}", file=sys.stderr)
         return 1

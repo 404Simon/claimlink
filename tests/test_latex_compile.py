@@ -9,6 +9,7 @@ import zlib
 
 import pytest
 
+from claimlink import storage
 from claimlink.latex import claim_key, generate
 
 PDFLATEX = shutil.which("pdflatex")
@@ -599,6 +600,15 @@ def pdf_links(pdf_path):
     return b"\n".join(blobs).count(b"/Subtype /Link")
 
 
+CLMDATA_HEADER = "#claimlink-lock:" + "0" * 64
+
+
+def drop_header(lines):
+    """Return the .clmdata rows without the runtime's lock header line."""
+    assert lines[0].startswith("#claimlink-lock:")
+    return lines[1:]
+
+
 def run_document(tmp_path, body, claims=MAIN_CLAIMS, preamble="", options="", passes=2):
     option_arg = "[" + options + "]" if options else ""
     (tmp_path / "claims.tex").write_text(generate(claims), encoding="utf-8")
@@ -755,7 +765,9 @@ def test_cross_document_usage_tables(tmp_path):
 
     for _ in range(2):
         compile_once(tmp_path, "main")
-    assert (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines() == [
+    assert drop_header(
+        (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    ) == [
         "main-value,value,1,1,1",
         "main-value,unit,2,1,1",
         "main-cite,cite,3,1,1",
@@ -815,7 +827,9 @@ def test_self_table_is_plain_without_hyperref(tmp_path):
 
 def test_malformed_self_line_warns_and_is_repaired(tmp_path):
     write_claims(tmp_path, registry(claim("known", 1)))
-    (tmp_path / "main.clmdata").write_text("broken,line,only,three\n", encoding="utf-8")
+    (tmp_path / "main.clmdata").write_text(
+        CLMDATA_HEADER + "\nbroken,line,only,three\n", encoding="utf-8"
+    )
     (tmp_path / "main.tex").write_text(
         "\\documentclass{article}\n"
         + SUPPLEMENT_PREAMBLE
@@ -830,9 +844,9 @@ def test_malformed_self_line_warns_and_is_repaired(tmp_path):
     first = squash(compile_once(tmp_path, "main"))
     assert "malformed usage line in main.clmdata" in log_text(tmp_path)
     assert "known value" not in first
-    assert (tmp_path / "main.clmdata").read_text(encoding="utf-8") == (
-        "known,value,1,0,1\n"
-    )
+    assert drop_header(
+        (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    ) == ["known,value,1,0,1"]
 
     second = squash(compile_once(tmp_path, "main"))
     assert "malformed usage line" not in log_text(tmp_path)
@@ -845,6 +859,7 @@ def test_usagefile_skips_malformed_field_count(tmp_path):
         registry(claim("main value", 7), claim("main desc", 8)),
     )
     (tmp_path / "extra.clmdata").write_text(
+        CLMDATA_HEADER + "\n"
         "main-value,value,1,,iv\n"
         "too,many,fields,one,two,three\n"
         "main-desc,description,2,3,7\n",
@@ -929,7 +944,7 @@ def test_usagefile_missing_or_empty_warns_and_prints_header(tmp_path):
     assert "! LaTeX Error" not in log_text(tmp_path, "reader")
     assert "Overfull \\hbox" not in log_text(tmp_path, "reader")
 
-    (tmp_path / "empty.clmdata").write_text("\n\n", encoding="utf-8")
+    (tmp_path / "empty.clmdata").write_text(CLMDATA_HEADER + "\n", encoding="utf-8")
     source = source.replace(
         "\\claimlinkusagefile{missing}", "\\claimlinkusagefile{empty}"
     )
@@ -949,6 +964,7 @@ def test_usagefile_skips_blank_lines_and_handles_special_fields(tmp_path):
         ),
     )
     (tmp_path / "extra.clmdata").write_text(
+        CLMDATA_HEADER + "\n"
         "main-value,value,1,,iv\n"
         "   \n"
         "main-desc,description,2,3,7\n"
@@ -979,7 +995,11 @@ def test_usagefile_skips_blank_lines_and_handles_special_fields(tmp_path):
 def test_usagefile_longtable_repeats_header(tmp_path):
     write_claims(tmp_path, registry(claim("main value", 7)))
     (tmp_path / "long.clmdata").write_text(
-        "".join(f"main-value,value,{number},1,{number}\n" for number in range(1, 101)),
+        CLMDATA_HEADER
+        + "\n"
+        + "".join(
+            f"main-value,value,{number},1,{number}\n" for number in range(1, 101)
+        ),
         encoding="utf-8",
     )
     (tmp_path / "reader.tex").write_text(
@@ -1016,9 +1036,9 @@ def test_reinput_claims_does_not_duplicate_self_rows(tmp_path):
     for _ in range(2):
         text = compile_once(tmp_path, "reader")
     assert squash(text).count("self value value 0 1") == 1
-    assert (tmp_path / "reader.clmdata").read_text(encoding="utf-8").splitlines() == [
-        "self-value,value,1,0,1"
-    ]
+    assert drop_header(
+        (tmp_path / "reader.clmdata").read_text(encoding="utf-8").splitlines()
+    ) == ["self-value,value,1,0,1"]
 
 
 def test_fenced_group_headers_wrap_without_overfull(tmp_path):
@@ -1054,14 +1074,18 @@ def test_fenced_group_headers_wrap_without_overfull(tmp_path):
 def test_clmdata_is_exact_and_truncated_each_pass(tmp_path):
     run_document(tmp_path, MAIN_BODY)
     data = tmp_path / "main.clmdata"
-    assert data.read_text(encoding="utf-8").splitlines() == EXPECTED_CLMDATA
+    lines = data.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "#claimlink-lock:" + storage.fingerprint(MAIN_CLAIMS)
+    assert drop_header(lines) == EXPECTED_CLMDATA
 
     data.write_text(
         data.read_text(encoding="utf-8") + "stale,sentinel,99,9,9\n",
         encoding="utf-8",
     )
     run_document(tmp_path, MAIN_BODY)
-    assert data.read_text(encoding="utf-8").splitlines() == EXPECTED_CLMDATA
+    assert (
+        drop_header(data.read_text(encoding="utf-8").splitlines()) == EXPECTED_CLMDATA
+    )
 
 
 def test_discarded_measurement_box_does_not_record_clmdata(tmp_path):
@@ -1075,7 +1099,9 @@ def test_discarded_measurement_box_does_not_record_clmdata(tmp_path):
     _, second = run_document(tmp_path, body, claims=claims)
     assert "Real 7." in squash(second)
     assert "Last 7." in squash(second)
-    assert (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines() == [
+    assert drop_header(
+        (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    ) == [
         "measure-key,value,2,0,1",
         "measure-key,value,3,0,2",
     ]
@@ -1120,7 +1146,9 @@ def test_starred_variants_in_moving_arguments_print_but_do_not_record(tmp_path):
     assert "Cap 124 Total papers." in text
 
     data = tmp_path / "main.clmdata"
-    assert data.read_text(encoding="utf-8").splitlines() == ["silent-claim,cite,1,1,1"]
+    assert drop_header(data.read_text(encoding="utf-8").splitlines()) == [
+        "silent-claim,cite,1,1,1"
+    ]
     rows = usage_rows(second)
     assert re.search(r"silent claim cite 1 1\b", rows)
     assert "number of analyzed papers" not in rows
@@ -1139,7 +1167,12 @@ def test_clvalue_is_expandable_for_siunitx_and_records_nothing(tmp_path):
     text = squash(second)
     assert "Text: 124" in text
     assert "Math: 124" in text
-    assert (tmp_path / "main.clmdata").read_text(encoding="utf-8") == ""
+    assert (
+        drop_header(
+            (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+        )
+        == []
+    )
 
 
 def test_toc_plain_form_records_and_star_form_does_not(tmp_path):
@@ -1154,7 +1187,9 @@ def test_toc_plain_form_records_and_star_form_does_not(tmp_path):
         claims=claims,
     )
     assert "Results 124" in squash(plain)
-    assert (plain_dir / "main.clmdata").read_text(encoding="utf-8").splitlines() == [
+    assert drop_header(
+        (plain_dir / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    ) == [
         "alpha,value,1,0,1",
         "alpha,value,2,1,1",
     ]
@@ -1168,7 +1203,12 @@ def test_toc_plain_form_records_and_star_form_does_not(tmp_path):
     )
     assert "Results 124" in squash(star)
     assert "alpha value" not in usage_rows(star)
-    assert (star_dir / "main.clmdata").read_text(encoding="utf-8") == ""
+    assert (
+        drop_header(
+            (star_dir / "main.clmdata").read_text(encoding="utf-8").splitlines()
+        )
+        == []
+    )
 
 
 def test_output_directory_still_finds_clm(tmp_path):
@@ -1758,7 +1798,9 @@ def test_letter_class_records_zero_section(tmp_path):
     assert result.returncode == 0, result.stdout[-4000:]
     log = (tmp_path / "main.log").read_text(encoding="utf-8", errors="replace")
     assert "Undefined control sequence" not in log
-    assert (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines() == [
+    assert drop_header(
+        (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    ) == [
         "letter-claim,value,1,0,1",
         "silent-letter,cite,2,0,1",
     ]
@@ -1852,7 +1894,9 @@ def test_artifact_figure_and_table_record_usage_rows(tmp_path):
     assert rows.count("result figure figure") == 2
     assert "result table table" in rows
 
-    recorded = (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    recorded = drop_header(
+        (tmp_path / "main.clmdata").read_text(encoding="utf-8").splitlines()
+    )
     assert [line.split(",")[:2] for line in recorded] == [
         ["result-figure", "figure"],
         ["result-figure", "figure"],
