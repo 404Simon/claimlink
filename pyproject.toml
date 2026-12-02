@@ -1,7 +1,7 @@
 [project]
 name = "claimlink"
 version = "1.2.0"
-description = "Lightweight scientific claim tracking and Python-to-LaTeX integration."
+description = "Ensure scientific claims in Python and LaTeX stay in sync, without copying numbers by hand."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
